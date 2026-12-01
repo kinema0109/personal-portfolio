@@ -12,7 +12,7 @@ export const site: SiteConfig = {
   ],
 
   review: {
-    showContentStatus: true,
+    showContentStatus: false,
     showArtworkNotice: false,
   },
 }

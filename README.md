@@ -132,7 +132,7 @@ The scene exports a `primary` focus rect (must stay visible) and a `secondary` o
 
 ### Public CV
 
-`public/cv/hoang-cong-tho-cv-public.pdf` is the only committed CV. It is built from the CV's LaTeX source (`main_onetechstop_danang.tex` in the owner's job-search folder) with the `phone[mobile]{…}` line removed, then `lualatex`. The owner decided on 2026-12-01 that the public CV shows the email only. Private copies stay git-ignored under `public/cv/`. `scripts/verify-recruiter-path.mjs` fails if the served PDF contains the phone number or a `tel:` link.
+`public/cv/hoang-cong-tho-cv-public.pdf` is the only committed CV. It is built from the CV's LaTeX source (`main_onetechstop_danang.tex` in the owner's job-search folder) with the `phone[mobile]{…}` line removed and its profile line saying "four years" (to match the site; Thọ started in December 2022) instead of "3 years", then `lualatex`. The owner decided on 2026-12-01 that the public CV shows the email only. Private copies stay git-ignored under `public/cv/`. `scripts/verify-recruiter-path.mjs` fails if the served PDF contains the phone number or a `tel:` link.
 
 ## Project structure
 

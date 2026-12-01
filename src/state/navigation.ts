@@ -7,6 +7,7 @@ export type Location =
   | { kind: 'archive' }
   | { kind: 'cv' }
   | { kind: 'gallery' }
+  | { kind: 'quick' }
 
 export interface NavState {
   /** Never empty; the last entry is the current location. */
@@ -22,6 +23,15 @@ export type NavAction =
 export const HOME: Location = { kind: 'node', id: 'intro', step: 0 }
 
 export const initialNav: NavState = { history: [HOME] }
+
+/**
+ * Where a shared link starts: the intro with the linked place on top, so Back from a deep link lands
+ * at the start of the room rather than nowhere.
+ */
+export function navFrom(target: Target | null): NavState {
+  if (!target) return initialNav
+  return { history: [HOME, toLocation(target)] }
+}
 
 export function toLocation(target: Target): Location {
   return target.kind === 'node' ? { kind: 'node', id: target.id, step: 0 } : target

@@ -21,7 +21,7 @@ Other scripts:
 
 ```bash
 npm run typecheck  # tsc --noEmit
-npm run build      # type-check + production build into dist/
+npm run build      # type-check + production build into dist/, then the Quick view prerendered into dist/index.html
 npm run preview    # serve dist/ on http://localhost:4173
 ```
 
@@ -37,7 +37,11 @@ npm run preview    # serve dist/ on http://localhost:4173
 | Branch 3: Outside work | Gaming background, then the album on the desk |
 | Gallery | Pixel-art album that **only** opens by clicking the photo album on the desk (no menu or dialogue choice leads there). One picture at a time with no titles or captions; Prev/Next or arrow keys to browse, Esc or Close to leave |
 | Explore the room | Apart from Contact and the CV (below), there are no shortcut buttons: click the **PC** for projects, the **album** for the gallery and the **desk drawer** (a CV sheet peeks out) for the CV. The sword frames and display cabinet are personal references and do not open; each boxed Fire Emblem game on the bottom shelf shows its name on hover or tap. Hotspots show a label on hover/focus and are hidden while covered by the UI |
-| Always available | Top bar: name (goes home), **Contact** (email with Copy, GitHub, LinkedIn, CV), **CV ↓** (downloads the public PDF), day/night and the sound toggle (off by default). Dialogue box: **Back**, **Home** |
+| Always available | Top bar: name (goes home), **Quick view** (the whole profile on one sheet), **Contact** (email with Copy, GitHub, LinkedIn, CV), **CV ↓** (downloads the public PDF), day/night and the sound toggle (off by default). Dialogue box: **Back**, **Home** |
+
+Links: the address bar follows the visitor, so anything open can be shared. `#quick` (Quick view), `#cv`, `#gallery`, `#archive`, `#project/<id>` (e.g. `#project/cbpo`) and `#<story node>` (e.g. `#work`, `#cbpo-migration`). A link opens that place over the intro, so Back lands at the start of the room; unknown links open the intro. The hash is replaced, not pushed, so the browser's Back button leaves the site rather than fighting the story's own Back (`src/state/route.ts`).
+
+Quick view: `npm run build` renders the same sheet (`QuickSheet` in `src/components/QuickView.tsx`) into `#root` of `dist/index.html` (`scripts/prerender-quick.mjs`), so crawlers, ATS tools and visitors without JavaScript read the whole profile; the app replaces it on load.
 
 Controls: click or tap anything; click the dialogue text (or **Next ▼**) to advance. Keyboard: `Enter`/`Space` advance the dialogue (or activate the focused button), `Tab` to move, `1`–`9` to pick a choice, `Esc` to go back (one dialogue step, then one place).
 

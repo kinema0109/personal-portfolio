@@ -61,6 +61,8 @@ export type Target =
   | { kind: 'archive' }
   | { kind: 'cv' }
   | { kind: 'gallery' }
+  /** The one-page summary for readers who skip the story. */
+  | { kind: 'quick' }
 
 export interface Choice {
   label: string
@@ -200,6 +202,29 @@ export interface LocaleContent {
     galleryEmpty: Lines
     gallery: Lines
     cv: Lines
+    quick: Lines
+  }
+
+  /**
+   * Quick view: the whole profile on one sheet for readers who skip the story. Prerendered into
+   * index.html too, so crawlers and ATS tools read it without running the app. Facts only.
+   */
+  quick: {
+    eyebrow: string
+    /** Under the name: role and years. */
+    headline: string
+    /** Employer, city and the main stack, one line. */
+    summary: string
+    kpis: readonly { value: string; label: string }[]
+    featured: string
+    others: string
+    experience: string
+    contact: string
+    details: string
+    caseStudy: string
+    close: string
+    /** Accessible name of the sheet. */
+    title: string
   }
 
   projects: Record<ProjectId, ProjectText>
@@ -292,6 +317,7 @@ export interface LocaleContent {
       copyLabel: (email: string) => string
       cv: string
       cvLabel: string
+      quick: string
     }
     gallery: {
       finish: string

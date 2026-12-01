@@ -11,8 +11,14 @@ export type PanelView =
   | { kind: 'cv' }
   | { kind: 'gallery' }
   | { kind: 'case'; caseId: CaseId; step: number }
+  | { kind: 'quick' }
 
-type Section = 'home' | 'projects' | 'how' | 'outside' | 'cv' | 'gallery'
+/** Panels drawn as their own full-screen dialog rather than in the HUD beside the dialogue. */
+export function isOverlayPanel(panel: PanelView | null): boolean {
+  return panel?.kind === 'gallery' || panel?.kind === 'quick'
+}
+
+type Section = 'home' | 'projects' | 'how' | 'outside' | 'cv' | 'gallery' | 'quick'
 
 /** Everything the screen needs for one location. */
 export interface View {
@@ -53,6 +59,7 @@ const SCREEN_BY_SECTION: Record<Section, ScreenMode> = {
   outside: 'game',
   cv: 'docs',
   gallery: 'docs',
+  quick: 'docs',
 }
 
 /** The story node that tells how a project was built, back to the project, so it keeps its screen. */
@@ -146,6 +153,15 @@ function buildBase(loc: Location, content: Content): Omit<View, 'screen'> {
         choices: [{ label: text.choices.seeFeatured, target: { kind: 'node', id: 'work' } }],
         panel: { kind: 'cv' },
         section: 'cv',
+      }
+
+    case 'quick':
+      return {
+        ...single({ speaker: 'tho', lines: text.views.quick, status: 'ready' }),
+        picker: false,
+        choices: [],
+        panel: { kind: 'quick' },
+        section: 'quick',
       }
   }
 }

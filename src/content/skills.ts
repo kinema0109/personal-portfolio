@@ -1,4 +1,4 @@
-import { PROJECTS } from './projects'
+import { PROJECTS } from './projects.ts'
 import type { ProjectId } from './types'
 
 /**
@@ -20,16 +20,18 @@ export type SkillGroupId =
 
 /**
  * Each entry names a technology exactly as the projects list it, so the match is by name and never
- * by substring. Keep this in step with the `technologies` arrays in projects.ts.
+ * by substring. Keep this in step with the `technologies` arrays in projects.ts: every technology a
+ * project lists belongs in a group, and a group holds nothing that no project lists (it would be
+ * dropped from the page without a trace). tests/skills.test.ts checks both.
  */
 export const SKILL_GROUPS: readonly { id: SkillGroupId; items: readonly string[] }[] = [
   { id: 'languages', items: ['TypeScript', 'JavaScript', 'Python', 'Java', 'Swift'] },
-  { id: 'frontend', items: ['React', 'Next.js', 'Vue.js', 'Tailwind', 'Chart.js', 'Flutter'] },
-  { id: 'backend', items: ['NestJS', 'Django', 'Express', 'WebSockets', 'JWT'] },
-  { id: 'data', items: ['PostgreSQL', 'MongoDB', 'Supabase', 'Firebase'] },
-  { id: 'delivery', items: ['Docker', 'GCP', 'Jenkins', 'Vercel'] },
-  { id: 'craft', items: ['Microservices', 'RBAC', 'Schema design', 'Query optimization', 'Testing', 'WooCommerce webhooks'] },
-  { id: 'practice', items: ['Claude Code', 'BMAD AI framework', 'VWO'] },
+  { id: 'frontend', items: ['React', 'Next.js', 'Vue.js', 'Vuex', 'Tailwind', 'Chart.js', 'Flutter'] },
+  { id: 'backend', items: ['Node.js', 'NestJS', 'Express', 'Hapi', 'Django', 'WebSockets'] },
+  { id: 'data', items: ['PostgreSQL', 'MongoDB', 'Redis', 'Supabase', 'Firebase'] },
+  { id: 'delivery', items: ['GCP', 'GitLab CI', 'Helm', 'Jenkins', 'Vercel'] },
+  { id: 'craft', items: ['RBAC', 'Schema design', 'Testing', 'Jest', 'WooCommerce webhooks'] },
+  { id: 'practice', items: ['Claude Code', 'MCP', 'BMAD AI framework', 'VWO'] },
 ]
 
 /**
@@ -40,6 +42,10 @@ export const SKILL_GROUPS: readonly { id: SkillGroupId; items: readonly string[]
 export const FROM_CV: readonly string[] = [
   'Redux',
   'MySQL',
+  'Docker',
+  'JWT',
+  'Microservices',
+  'Query optimization',
   'HTML/CSS',
   'REST API design',
   'OAuth',
@@ -51,7 +57,6 @@ export const FROM_CV: readonly string[] = [
 /** Named by the owner, and not on the CV either. The weakest tier, and labelled as such. */
 export const ALSO_USES: readonly string[] = [
   'Kubernetes',
-  'Redis',
   'Message queues',
   'Monitoring and logging',
 ]

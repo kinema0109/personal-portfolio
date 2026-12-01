@@ -94,7 +94,7 @@ Rules the data follows:
 - Project text comes from the CV (Full-Stack Developer edition), with the CBPO six-VM detail confirmed by Thọ directly. Older details that the current CV no longer lists (BuyBox/competitor tracking, Chart.js, Tailwind on CA2T and SingleKey, Django on SingleKey, BMAD, Flutter/Swift parity, iKara Android/iOS sync) were confirmed by Thọ to stay. The one-line context for Suzu.net and Yokara & iKara also uses the products' public pages (suzu.net, the iKara App Store listing, inmobivn.com).
 - Contact `value: null` shows "Not provided yet".
 
-`review.showArtworkNotice` is already `false` (no "Placeholder art" notice or "Temp" portrait tag). Set `review.showContentStatus` to `false` in `site.ts` as well before the final release to hide draft/placeholder tags.
+`review.showArtworkNotice` and `review.showContentStatus` are both `false` in production, so no "Placeholder art" notice, "Temp" portrait tag or draft/placeholder tags show. Set `showContentStatus` to `true` locally to review draft content.
 
 ### Adding gallery pictures
 
@@ -119,7 +119,7 @@ The scene exports a `primary` focus rect (must stay visible) and a `secondary` o
 **Artwork (all placeholder, coming later)**
 - [ ] Final pixel-art room, developer figure (a character, not a portrait) and album
 - [x] Gallery pictures → `public/gallery/` + `src/content/gallery.ts` (six approved images)
-- [ ] Optional: favicon and social preview image
+- [x] Favicon set (`scripts/export-favicons.mjs`), social preview image, robots.txt, sitemap.xml and structured data
 
 **To confirm**
 - [ ] GitHub and LinkedIn links in `site.ts` (taken from Thọ's previous portfolio; the CV shows the icons but not the URLs)

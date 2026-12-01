@@ -34,6 +34,7 @@ export const galleryItems: readonly GalleryItem[] = [
   { file: 'gallery/24-radiance.webp', alt: 'A small horned knight faces a vast crowned winged being against golden light.' },
   { file: 'gallery/25-dante-vergil.webp', alt: 'Dante and Vergil fight back to back amid red crystalline demonic scenery.' },
   { file: 'gallery/26-reaching-sky.webp', alt: 'A dark-haired man in a suit reaches toward the bright sky above trees and city buildings.' },
+  { file: 'gallery/27-starlit-reflection.webp', alt: 'A man stands at left and a white-haired girl in red sits on a rock at right, both reflected in blue water beneath a violet starry sky.' },
 ]
 
 export function galleryUrl(item: GalleryItem): string {

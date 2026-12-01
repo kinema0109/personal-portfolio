@@ -21,3 +21,6 @@ public/art/derived/master-ball.png
 # The CV PDF stays local: it carries personal contact details, and the room checks for the file
 # at runtime, so without it the CV panel shows "CV not added yet" instead of a broken link.
 public/cv/*.pdf
+# The public CV (email only, no phone) is the one exception, rebuilt from the LaTeX source without its
+# \phone line. It has its own name so it never collides with the private copy above.
+!public/cv/hoang-cong-tho-cv-public.pdf

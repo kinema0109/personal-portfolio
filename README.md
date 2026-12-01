@@ -36,8 +36,8 @@ npm run preview    # serve dist/ on http://localhost:4173
 | Branch 2: How I work | How Thọ uses AI-assisted tools, then case studies for CBPO (four stories), TheAvoTree, SingleKey and Yokara, each with a lit architecture diagram; CA2T's role-based access control deep dive |
 | Branch 3: Outside work | Gaming background, then the album on the desk |
 | Gallery | Pixel-art album that **only** opens by clicking the photo album on the desk (no menu or dialogue choice leads there). One picture at a time with no titles or captions; Prev/Next or arrow keys to browse, Esc or Close to leave |
-| Explore the room | There are no shortcut buttons: click the **PC** for projects, the **album** for the gallery and the **desk drawer** (a CV sheet peeks out) for the CV. The sword frames and display cabinet are personal references and do not open; each boxed Fire Emblem game on the bottom shelf shows its name on hover or tap. Hotspots show a label on hover/focus and are hidden while covered by the UI |
-| Always available | Top bar: name (goes home) and sound toggle (off by default). Dialogue box: **Back**, **Home** |
+| Explore the room | Apart from Contact and the CV (below), there are no shortcut buttons: click the **PC** for projects, the **album** for the gallery and the **desk drawer** (a CV sheet peeks out) for the CV. The sword frames and display cabinet are personal references and do not open; each boxed Fire Emblem game on the bottom shelf shows its name on hover or tap. Hotspots show a label on hover/focus and are hidden while covered by the UI |
+| Always available | Top bar: name (goes home), **Contact** (email with Copy, GitHub, LinkedIn, CV), **CV ↓** (downloads the public PDF), day/night and the sound toggle (off by default). Dialogue box: **Back**, **Home** |
 
 Controls: click or tap anything; click the dialogue text (or **Next ▼**) to advance. Keyboard: `Enter`/`Space` advance the dialogue (or activate the focused button), `Tab` to move, `1`–`9` to pick a choice, `Esc` to go back (one dialogue step, then one place).
 
@@ -122,9 +122,13 @@ The scene exports a `primary` focus rect (must stay visible) and a `secondary` o
 - [x] Favicon set (`scripts/export-favicons.mjs`), social preview image, robots.txt, sitemap.xml and structured data
 
 **To confirm**
-- [ ] GitHub and LinkedIn links in `site.ts` (taken from Thọ's previous portfolio; the CV shows the icons but not the URLs)
+- [x] GitHub and LinkedIn links in `site.ts` (the same URLs as the CV's LaTeX source)
 
-**Deliberately not included**: screenshots, client quotes, demo links, the CV PDF, and the phone number.
+**Deliberately not included**: screenshots, client quotes, demo links and the phone number.
+
+### Public CV
+
+`public/cv/hoang-cong-tho-cv-public.pdf` is the only committed CV. It is built from the CV's LaTeX source (`main_onetechstop_danang.tex` in the owner's job-search folder) with the `phone[mobile]{…}` line removed, then `lualatex`. The owner decided on 2026-12-01 that the public CV shows the email only. Private copies stay git-ignored under `public/cv/`. `scripts/verify-recruiter-path.mjs` fails if the served PDF contains the phone number or a `tel:` link.
 
 ## Project structure
 

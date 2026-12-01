@@ -200,6 +200,7 @@ export const en: LocaleContent = {
       context:
         'A multi-service e-commerce data and logistics platform for Amazon sellers: marketplace data ingestion (Amazon SP-API, Shopify), FBA shipments and shipping labels, pricing monitoring (MAP Watcher) and a Vue micro-frontend portal.',
       role: 'Full Stack Engineer',
+      outcome: '5 clusters off Atlas · near-zero downtime',
       contributions: [
         'Migrated 5 production MongoDB clusters (100GB–1.6TB) off MongoDB Atlas onto 6 self-hosted GCP VMs with mongosync and a near-zero-downtime cutover; led capacity planning (vCPU quota 24 → 78 cores)',
         'Built a Model Context Protocol (MCP) server in the TypeScript API (~1,400 LOC) with 6 authenticated tools, so AI agents can query marketplace data directly',
@@ -212,6 +213,7 @@ export const en: LocaleContent = {
     ca2t: {
       context: 'A learning management system for corporate training, with separate admin and learner roles.',
       role: 'Full Stack Engineer / Team Lead',
+      outcome: 'Led a team of 5 · dynamic RBAC',
       contributions: [
         'Dynamic role-based access control with a tailored dashboard for each role',
         'Led a cross-functional team of 5',
@@ -222,6 +224,7 @@ export const en: LocaleContent = {
     theavotree: {
       context: 'A large e-commerce platform bridging WordPress/WooCommerce with a JavaScript management system.',
       role: 'Full Stack Engineer',
+      outcome: '~2,000 orders a day off WordPress',
       contributions: [
         'Full-stack WooCommerce bridge: NestJS API and React admin dashboard',
         'High-performance MongoDB schema that mirrors the WooCommerce data structure',
@@ -232,6 +235,7 @@ export const en: LocaleContent = {
     singlekey: {
       context: 'A property management platform that makes renting simpler for landlords and tenants.',
       role: 'Full Stack Engineer',
+      outcome: '~20% sign-up lift per winning test',
       contributions: [
         'High-conversion landing pages in Next.js and TypeScript',
         'A reusable React and Tailwind component library for the application flow',
@@ -242,6 +246,7 @@ export const en: LocaleContent = {
     suzu: {
       context: 'A community social network for creators, artists and their fans.',
       role: 'Full Stack Engineer',
+      outcome: '−40% messaging latency · Core Web Vitals: Good',
       contributions: [
         'Social network built with Next.js and Supabase',
         'Instant messaging with Supabase Realtime over WebSockets (40% lower latency)',
@@ -253,6 +258,7 @@ export const en: LocaleContent = {
     yokara: {
       context: "Yokara and iKara, INMOBI's karaoke apps for singing, recording and livestream rooms, on one platform with a shared virtual economy and the admin CMS that runs it.",
       role: 'Full Stack Engineer',
+      outcome: '2M+ users · 100% transaction integrity',
       contributions: [
         'Virtual-currency and in-app transaction backend on Firebase with 100% financial accuracy',
         'Sicbo settlement: a round-end job collects every bet, batches them and settles balances in transactions',
@@ -354,6 +360,15 @@ export const en: LocaleContent = {
       contactLabels: { email: 'Email', github: 'GitHub', linkedin: 'LinkedIn' },
     },
     case: { eyebrow: 'Case study', now: 'Now showing:' },
+    topbar: {
+      contact: 'Contact',
+      contactTitle: 'Get in touch',
+      copy: 'Copy',
+      copied: 'Copied',
+      copyLabel: (email) => `Copy ${email}`,
+      cv: 'CV',
+      cvLabel: 'Download CV (PDF)',
+    },
     gallery: {
       finish: 'Finish',
       lastPage: 'You have reached the last picture.',

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useReducer, useRef, useState } from 'react'
 import { ChoiceMenu } from './components/ChoiceMenu'
+import { ContactMenu } from './components/ContactMenu'
 import { CaseStudyPanel } from './components/CaseStudyPanel'
 import { CvPanel } from './components/CvPanel'
 import { DialogueBox } from './components/DialogueBox'
@@ -194,6 +195,18 @@ export default function App() {
           <span className="brand-role">{content.text.role}</span>
         </button>
         <div className="topnav">
+          {/* Contact and the CV are the one exception to "everything is found in the room"
+              (owner, 2026-12-01): a recruiter must reach them in one click from any state. */}
+          <ContactMenu />
+          <a
+            className="nav-btn nav-cv"
+            href={site.cv.file}
+            download={site.cv.downloadName}
+            aria-label={ui.topbar.cvLabel}
+            title={ui.topbar.cvLabel}
+          >
+            {ui.topbar.cv} <span aria-hidden="true">↓</span>
+          </a>
           {LOCALES.length > 1 && (
             <div className="lang-switch" role="group" aria-label={ui.language}>
               {LOCALES.map((l) => (

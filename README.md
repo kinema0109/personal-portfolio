@@ -119,7 +119,7 @@ The scene exports a `primary` focus rect (must stay visible) and a `secondary` o
 **Artwork (all placeholder, coming later)**
 - [ ] Final pixel-art room, developer figure (a character, not a portrait) and album
 - [x] Gallery pictures → `public/gallery/` + `src/content/gallery.ts` (six approved images)
-- [ ] Optional: favicon and social preview image
+- [x] Favicon set (`scripts/export-favicons.mjs`), social preview image, robots.txt, sitemap.xml and structured data
 
 **To confirm**
 - [ ] GitHub and LinkedIn links in `site.ts` (taken from Thọ's previous portfolio; the CV shows the icons but not the URLs)

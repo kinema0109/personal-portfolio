@@ -10,8 +10,20 @@
       content="Full-Stack Engineer, four years in the JavaScript and TypeScript ecosystem: React and Next.js interfaces, NestJS APIs, SQL and NoSQL. CV and projects inside."
     />
     <meta name="author" content="Hoàng Công Thọ" />
+    <meta name="robots" content="index, follow, max-image-preview:large" />
     <link rel="canonical" href="https://thohoang.vercel.app/" />
     <meta name="theme-color" content="#161a2b" />
+
+    <!-- Google Search shows the favicon next to results only if it has its own crawlable URL (a
+         data: URI is ignored) and is square with a side that is a multiple of 48px. The PNG set and
+         favicon.ico are rendered from favicon.svg by scripts/export-favicons.mjs. -->
+    <link rel="icon" href="/favicon.ico" sizes="48x48" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-48x48.png" type="image/png" sizes="48x48" />
+    <link rel="icon" href="/favicon-96x96.png" type="image/png" sizes="96x96" />
+    <link rel="icon" href="/favicon-192x192.png" type="image/png" sizes="192x192" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" sizes="180x180" />
+    <link rel="manifest" href="/site.webmanifest" />
 
     <!-- A saved day/night choice goes on <html> before anything paints. The sun maths run in
          src/daylight/phase.ts once the bundle loads. -->
@@ -34,6 +46,7 @@
       content="Four years in the JavaScript and TypeScript ecosystem: React and Next.js interfaces, NestJS APIs, SQL and NoSQL. CV, projects and contact in one place."
     />
     <meta property="og:image" content="https://thohoang.vercel.app/og-cover.png" />
+    <meta property="og:image:type" content="image/png" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
     <meta property="og:image:alt" content="Pixel-art room: a developer at a desk with a PC, a bookshelf and framed swords." />
@@ -46,8 +59,53 @@
       content="Four years in the JavaScript and TypeScript ecosystem: React and Next.js interfaces, NestJS APIs, SQL and NoSQL. CV, projects and contact in one place."
     />
     <meta name="twitter:image" content="https://thohoang.vercel.app/og-cover.png" />
+    <meta name="twitter:image:alt" content="Pixel-art room: a developer at a desk with a PC, a bookshelf and framed swords." />
 
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 8 8' shape-rendering='crispEdges'%3E%3Crect width='8' height='8' fill='%23161a2b'/%3E%3Crect x='1' y='2' width='6' height='4' fill='%238ea3c4'/%3E%3Crect x='2' y='3' width='3' height='1' fill='%23eadfc3'/%3E%3C/svg%3E" />
+    <!-- Structured data for Google Search. WebSite gives the site name shown above results
+         (otherwise Google guesses, e.g. "Vercel"); Person describes who the site is about. A
+         person's site has no Organization logo: the icon Google shows next to results is the
+         favicon above. Keep sameAs in step with the contact links in src/content/site.ts. -->
+    <script type="application/ld+json">
+      {
+        "@context": "https://schema.org",
+        "@graph": [
+          {
+            "@type": "WebSite",
+            "@id": "https://thohoang.vercel.app/#website",
+            "url": "https://thohoang.vercel.app/",
+            "name": "Hoàng Công Thọ",
+            "alternateName": ["Hoang Cong Tho", "Thọ Hoàng"],
+            "description": "Portfolio of Hoàng Công Thọ, Full-Stack Engineer: projects, case studies and CV.",
+            "inLanguage": "en",
+            "publisher": { "@id": "https://thohoang.vercel.app/#person" }
+          },
+          {
+            "@type": "ProfilePage",
+            "@id": "https://thohoang.vercel.app/#profile",
+            "url": "https://thohoang.vercel.app/",
+            "name": "Hoàng Công Thọ — Full-Stack Engineer",
+            "isPartOf": { "@id": "https://thohoang.vercel.app/#website" },
+            "mainEntity": { "@id": "https://thohoang.vercel.app/#person" },
+            "inLanguage": "en"
+          },
+          {
+            "@type": "Person",
+            "@id": "https://thohoang.vercel.app/#person",
+            "name": "Hoàng Công Thọ",
+            "alternateName": "Hoang Cong Tho",
+            "url": "https://thohoang.vercel.app/",
+            "jobTitle": "Full-Stack Engineer",
+            "worksFor": { "@type": "Organization", "name": "HDWEBSOFT" },
+            "alumniOf": { "@type": "CollegeOrUniversity", "name": "Duy Tan University" },
+            "knowsAbout": ["TypeScript", "JavaScript", "React", "Next.js", "Node.js", "NestJS", "MongoDB", "PostgreSQL"],
+            "sameAs": [
+              "https://github.com/kinema0109",
+              "https://www.linkedin.com/in/th%E1%BB%8D-ho%C3%A0ng-c%C3%B4ng-12322b260/"
+            ]
+          }
+        ]
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

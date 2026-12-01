@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- The site is one page: every project, case study and the CV open inside it without a URL change. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url>
+    <loc>https://thohoang.vercel.app/</loc>
+    <lastmod>2026-12-01</lastmod>
+  </url>
+</urlset>

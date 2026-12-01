@@ -1,0 +1,5 @@
+# Everything on the site may be crawled, including the favicon set Google shows next to results.
+User-agent: *
+Allow: /
+
+Sitemap: https://thohoang.vercel.app/sitemap.xml

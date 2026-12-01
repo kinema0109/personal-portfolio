@@ -5,8 +5,8 @@ export const en: LocaleContent = {
   translationStatus: 'ready',
   // Kept in step with index.html, which is what link previews and search engines read.
   meta: {
-    title: 'Hoàng Công Thọ — Full-Stack Engineer',
-    description: 'Full-Stack Engineer, four years in the JavaScript and TypeScript ecosystem: React and Next.js interfaces, NestJS APIs, SQL and NoSQL. CV and projects inside.',
+    title: 'Hoàng Công Thọ — Full-Stack & AI Engineer',
+    description: 'Full-Stack & AI Engineer, 4 years end to end: AI agents and MCP tooling, backend services, web and app UIs, databases at scale, DevOps/CI. Projects and CV inside.',
   },
   role: 'Full-Stack Engineer',
   present: 'present',

@@ -101,6 +101,8 @@ export interface ProjectText {
   /** null = no context description available yet. */
   context: string | null
   role: string
+  /** One-line result shown on the project's choice button; only facts already on the site. */
+  outcome: string
   contributions: readonly string[]
 }
 
@@ -128,6 +130,8 @@ export interface ContactItem {
 export interface SiteConfig {
   name: string
   contact: readonly ContactItem[]
+  /** Public CV PDF (email only, no phone): its URL and the file name it downloads as. */
+  cv: { file: string; downloadName: string }
   review: {
     /** Show draft/placeholder tags and sources. Set to false for production. */
     showContentStatus: boolean
@@ -279,6 +283,16 @@ export interface LocaleContent {
       contactLabels: Record<ContactId, string>
     }
     case: { eyebrow: string; now: string }
+    /** Top-bar Contact menu and CV download: the one shortcut the owner allows outside the room. */
+    topbar: {
+      contact: string
+      contactTitle: string
+      copy: string
+      copied: string
+      copyLabel: (email: string) => string
+      cv: string
+      cvLabel: string
+    }
     gallery: {
       finish: string
       lastPage: string

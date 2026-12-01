@@ -119,7 +119,7 @@ function buildBase(loc: Location, content: Content): Omit<View, 'screen'> {
         picker: true,
         choices: content.projects.map((p) => ({
           label: p.name,
-          hint: `${p.company} · ${p.role}`,
+          hint: `${p.company} · ${p.outcome}`,
           target: { kind: 'project', id: p.id },
         })),
         panel: null,

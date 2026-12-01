@@ -33,7 +33,8 @@ export function buildStory(
 
   const projectChoices: Choice[] = featured.map((p) => ({
     label: p.name,
-    hint: p.role,
+    // The result, not the job title: a reader scanning the list sees what each project achieved.
+    hint: p.outcome,
     target: { kind: 'project', id: p.id },
   }))
   const details = (id: ProjectId, name: string): Choice => ({ label: c.seeDetails(name), target: { kind: 'project', id } })
@@ -73,9 +74,9 @@ export function buildStory(
       id: 'how',
       steps: [tho(s.how[0], 'CV'), tho(s.how[1])],
       choices: [
-        { label: c.migration, hint: 'CBPO', target: { kind: 'node', id: 'cbpo-migration' } },
-        { label: c.events, hint: 'TheAvoTree', target: { kind: 'node', id: 'avotree' } },
-        { label: c.roles, hint: 'CA2T', target: { kind: 'node', id: 'how-roles' } },
+        { label: c.migration, hint: 'CBPO · 1.6 TB', target: { kind: 'node', id: 'cbpo-migration' } },
+        { label: c.events, hint: 'TheAvoTree · ~2,000 orders/day', target: { kind: 'node', id: 'avotree' } },
+        { label: c.roles, hint: 'CA2T · team of 5', target: { kind: 'node', id: 'how-roles' } },
       ],
     },
 

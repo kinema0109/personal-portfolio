@@ -193,6 +193,26 @@ export const en: LocaleContent = {
     galleryEmpty: ['The album is empty for now.', 'Thọ will add the pixel-art pictures soon.'],
     gallery: ['A collection of artwork, reinterpreted as pixel art.', 'Use Next or the arrow keys to browse. Press Esc whenever you want to return.'],
     cv: ['Here is the short version: experience, skills, education and contact.', 'Click a project name to open its details.'],
+    quick: ['Everything on one page, for when there is no time for the story.'],
+  },
+
+  quick: {
+    eyebrow: 'Quick view',
+    headline: 'Full-Stack Engineer · four years in JavaScript and TypeScript',
+    summary: 'HDWEBSOFT, Ho Chi Minh City · React, Next.js, NestJS, Node.js, MongoDB, PostgreSQL, GCP',
+    kpis: [
+      { value: '1.6 TB', label: 'largest MongoDB cluster moved off Atlas' },
+      { value: '5 / 5', label: 'production clusters migrated, near-zero downtime' },
+      { value: '6', label: 'authenticated MCP tools for AI agents' },
+    ],
+    featured: 'Featured projects',
+    others: 'Also built',
+    experience: 'Experience',
+    contact: 'Contact',
+    details: 'Details',
+    caseStudy: 'Case study',
+    close: 'Back to the room',
+    title: 'Quick view: Hoàng Công Thọ',
   },
 
   projects: {
@@ -368,6 +388,7 @@ export const en: LocaleContent = {
       copyLabel: (email) => `Copy ${email}`,
       cv: 'CV',
       cvLabel: 'Download CV (PDF)',
+      quick: 'Quick view',
     },
     gallery: {
       finish: 'Finish',

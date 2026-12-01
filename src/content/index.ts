@@ -32,6 +32,7 @@ function build(locale: Locale, text: LocaleContent): Content {
       text.views.galleryEmpty,
       text.views.gallery,
       text.views.cv,
+      text.views.quick,
     ],
     projects,
     featuredProjects,

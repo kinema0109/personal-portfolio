@@ -2048,3 +2048,205 @@ p {
     text-overflow: clip;
   }
 }
+
+/* ── Quick view ─────────────────────────────────────────────────
+   The whole profile on one sheet for readers who skip the story. In the app it is a dialog over the
+   room, like the album; in index.html the build prerenders the same sheet inside #root for crawlers,
+   ATS tools and visitors without JavaScript (.quick-static), which the app replaces on load. */
+.nav-btn.nav-quick {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+.quick-viewer {
+  width: min(920px, calc(100vw - 32px));
+  max-width: none;
+  max-height: calc(100dvh - 32px);
+  padding: 0;
+  margin: auto;
+  overflow: auto;
+  overscroll-behavior: contain;
+  background: var(--night);
+  border: 2px solid var(--cream-dim);
+  box-shadow: 0 0 0 4px var(--night), 0 18px 80px #0009;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.quick-viewer::backdrop {
+  background: rgb(6 11 20 / 0.9);
+}
+.quick-bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  justify-content: flex-start;
+  padding: 8px;
+  background: var(--night);
+  border-bottom: 2px solid var(--navy);
+}
+.quick-close kbd {
+  margin-left: 8px;
+  opacity: 0.6;
+  font: inherit;
+}
+.quick-sheet {
+  display: grid;
+  gap: 16px;
+  padding: 18px 20px 22px;
+  font-size: 0.92rem;
+}
+.quick-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px 20px;
+}
+.quick-who {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+}
+.quick-name {
+  margin: 0;
+  font-size: 1.6rem;
+  line-height: 1.15;
+}
+.quick-headline {
+  font-weight: 600;
+}
+.quick-actions {
+  display: grid;
+  gap: 6px;
+  justify-items: stretch;
+}
+.paper .btn.quick-cv {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4em;
+  min-height: 44px;
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--paper);
+  text-decoration: none;
+}
+.paper .btn.quick-cv:hover {
+  background: var(--red-dark);
+  border-color: var(--red-dark);
+}
+.quick-kpis {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.quick-kpis li {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border: 2px solid var(--ink);
+}
+.quick-kpis b {
+  font-family: var(--font-label);
+  font-size: 1.35rem;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+.quick-kpis span {
+  font-size: 0.78rem;
+  color: var(--ink-soft);
+}
+.quick-section {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+}
+.quick-label {
+  margin: 0;
+  font-family: var(--font-label);
+  font-size: 0.7rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--ochre);
+}
+.quick-projects,
+.quick-others,
+.quick-jobs {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.quick-projects > li {
+  padding-left: 10px;
+  border-left: 3px solid var(--ochre);
+}
+.quick-outcome {
+  font-weight: 600;
+}
+.quick-others,
+.quick-jobs {
+  gap: 4px;
+}
+.quick-columns {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+}
+/* Prerendered copy: hidden once the app runs (an inline script in index.html marks <html> with .js),
+   so the room opens without a flash; the page itself never scrolls, so the sheet scrolls itself. */
+.quick-static {
+  position: fixed;
+  inset: 0;
+  overflow: auto;
+  padding: 16px;
+  background: var(--night);
+}
+.quick-static > .quick-sheet {
+  max-width: 920px;
+  margin: 0 auto;
+}
+.js .quick-static {
+  display: none;
+}
+@media (max-width: 599px) {
+  .quick-viewer {
+    width: calc(100vw - 16px);
+    max-height: calc(100dvh - 16px);
+  }
+  .quick-sheet {
+    padding: 14px;
+  }
+  .quick-name {
+    font-size: 1.3rem;
+  }
+  .quick-actions {
+    width: 100%;
+  }
+  .quick-kpis {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .quick-kpis li {
+    grid-template-columns: 5.5rem minmax(0, 1fr);
+    align-items: baseline;
+    gap: 8px;
+  }
+  .quick-columns {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .quick-static {
+    padding: 8px;
+  }
+}
+/* Phones: the bar carries Quick view, Contact and the CV, so the name shortens to the given name. */
+@media (max-width: 479px) {
+  .brand-family {
+    display: none;
+  }
+}

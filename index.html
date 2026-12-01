@@ -28,6 +28,9 @@
     <!-- A saved day/night choice goes on <html> before anything paints. The sun maths run in
          src/daylight/phase.ts once the bundle loads. -->
     <script>
+      // The app is running, so the prerendered Quick view inside #root stays hidden until React
+      // replaces it (see scripts/prerender-quick.mjs).
+      document.documentElement.classList.add('js')
       try {
         var savedPhase = localStorage.getItem('tho-vn:phase')
         if (savedPhase === 'day' || savedPhase === 'night') document.documentElement.dataset.phase = savedPhase

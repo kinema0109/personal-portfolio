@@ -187,7 +187,7 @@
 
 /* Contact panel. The LinkedIn mark cuts its "in" out in var(--paper); on a dark link that cut-out
    must be the link's own fill. */
-:root[data-skin] .paper .contact-link {
+:root[data-skin] :is(.doc > .paper, .contact-pop) .contact-link {
   --paper: var(--sk-panel-2);
 }
 :root[data-skin] .contact-pop-title {
@@ -196,24 +196,23 @@
   font-weight: 400;
   color: var(--sk-accent-2);
 }
-:root[data-skin] .contact-pop .contact-link,
-:root[data-skin] .paper .contact-link {
+:root[data-skin] :is(.doc > .paper, .contact-pop) .contact-link {
   background: var(--sk-panel-2);
   border-color: var(--sk-line);
   color: var(--sk-text);
 }
-:root[data-skin] .paper .contact-link:hover {
+:root[data-skin] :is(.doc > .paper, .contact-pop) .contact-link:hover {
   border-color: var(--sk-accent);
   color: var(--sk-rim);
 }
-:root[data-skin] .paper .btn.contact-copy {
+:root[data-skin] :is(.doc > .paper, .contact-pop) .btn.contact-copy {
   font-family: var(--sk-font-pixel);
   font-size: 1.1rem;
   background: var(--sk-accent);
   border-color: var(--sk-accent);
   color: var(--sk-accent-ink);
 }
-:root[data-skin] .paper .btn.contact-copy:hover {
+:root[data-skin] :is(.doc > .paper, .contact-pop) .btn.contact-copy:hover {
   background: var(--sk-rim);
   border-color: var(--sk-rim);
 }
@@ -242,8 +241,13 @@
   font-size: 1.15rem;
   font-weight: 400;
 }
-:root[data-skin] .choice-hint {
+:root[data-skin] .choice-hint,
+:root[data-skin] .choices > li:first-child .choice-hint {
   color: var(--sk-text-dim);
+}
+/* A lit choice (hovered or focused) has the accent fill, so its hint takes the dark ink. */
+:root[data-skin] .choices > li > .choice:is(:hover, :focus-visible) .choice-hint {
+  color: var(--sk-accent-ink);
 }
 :root[data-skin] .choices > li:first-child .choice {
   background: var(--sk-panel-2);
@@ -307,8 +311,22 @@
     6px 6px 0 0 rgb(4 3 8 / 0.55),
     0 0 24px -6px var(--sk-glow);
 }
-:root[data-skin] .paper a {
+/* Panels the skin turns dark (project, CV, gallery, case study, Contact). Every rule written for the
+   cream paper reads these tokens, so remapping them here keeps tabs, link buttons and meta text
+   readable on the dark fill. The Quick view sheet stays cream paper and keeps the originals. */
+:root[data-skin] :is(.doc > .paper, .contact-pop) {
+  --ink: var(--sk-text);
+  --ink-soft: var(--sk-text-dim);
+  --red: var(--sk-accent);
+  --red-dark: var(--sk-accent-2);
+  --cream-dim: var(--sk-line);
+}
+:root[data-skin] :is(.doc > .paper, .contact-pop) a {
   color: var(--sk-accent-2);
+}
+:root[data-skin] .doc > .paper .tab[aria-pressed='true'] {
+  color: var(--sk-accent);
+  border-bottom-color: var(--sk-accent);
 }
 :root[data-skin] .paper :focus-visible {
   outline-color: var(--sk-accent);

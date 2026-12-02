@@ -325,14 +325,23 @@ const GLASS = '#675653'
 
 const developerBody: Px[] = [
   // Sloping shoulders, a fitted back and the shaded left sleeve behind the chair.
-  [165, 74, 19, 2, C.red], [161, 76, 26, 2, C.red],
-  [158, 78, 32, 3, C.red], [157, 81, 34, 9, C.red],
-  [159, 90, 31, 20, C.red],
-  [157, 81, 3, 5, C.redDark], [155, 86, 4, 16, C.redDark],
+  [165, 74, 19, 2, '#439dcc'], [161, 76, 26, 2, '#439dcc'],
+  [158, 78, 32, 3, '#439dcc'], [157, 81, 34, 9, '#439dcc'],
+  [159, 90, 31, 20, '#439dcc'],
+  [157, 81, 3, 5, '#315d85'], [155, 86, 4, 16, '#315d85'],
+  // Red left half and blue right half of the split hoodie.
+  [165, 74, 9, 2, '#ff6a4d'], [161, 76, 13, 2, '#ff6a4d'],
+  [158, 78, 16, 3, '#ff6a4d'], [157, 81, 17, 9, '#ff6a4d'],
+  [159, 90, 15, 20, '#ff6a4d'], [155, 86, 4, 16, '#883f4d'],
   // A short curved collar hugs the nape instead of spanning the shoulders.
-  [168, 75, 2, 3, C.redDark], [170, 77, 10, 2, C.redDark],
-  [180, 75, 2, 3, C.redDark],
-  [185, 84, 2, 7, C.redDark], [187, 91, 3, 10, C.redDark],
+  [168, 75, 2, 3, '#315d85'], [170, 77, 10, 2, '#315d85'],
+  [180, 75, 2, 3, '#315d85'],
+  [185, 84, 2, 7, '#315d85'], [187, 91, 3, 10, '#315d85'],
+  // Lamp-lit shoulder plane and a shallow hood resting over the cream tee.
+  [161, 77, 7, 1, C.ochre], [158, 79, 3, 1, C.ochre],
+  [160, 80, 10, 5, '#ff6a4d'], [170, 79, 12, 3, '#ff6a4d'],
+  [170, 77, 10, 1, C.creamDim], [169, 78, 13, 2, '#315d85'],
+  [171, 80, 9, 2, '#ff6a4d'],
   // Neck first; the hair falls over it.
   [170, 70, 10, 7, C.skinShade], [172, 70, 6, 4, C.skin],
   // Hair: a crown that steps in, and a nape that stops above the collar.
@@ -354,10 +363,10 @@ const developerBody: Px[] = [
   [183, 62, 1, 2, GLASS], [186, 62, 1, 2, GLASS], [184, 64, 2, 1, GLASS],
 ]
 const developerArm: Px[] = [
-  [188, 81, 4, 4, C.red], [189, 85, 5, 9, C.red],
-  [190, 94, 14, 5, C.red],
-  [188, 88, 2, 7, C.redDark], [190, 97, 12, 2, C.redDark],
-  [202, 94, 2, 5, C.redDark],
+  [188, 81, 4, 4, '#439dcc'], [189, 85, 5, 9, '#439dcc'],
+  [190, 94, 14, 5, '#439dcc'],
+  [188, 88, 2, 7, '#315d85'], [190, 97, 12, 2, '#315d85'],
+  [202, 94, 2, 5, '#315d85'],
 ]
 const handA: Px[] = [[203, 97, 6, 4, C.skin]]
 const handB: Px[] = [[204, 96, 6, 4, C.skin]]

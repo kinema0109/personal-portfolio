@@ -174,3 +174,7 @@ spends its detail on the shoulders and the collar.
   - Like the Sunflower, it is a desktop and landscape feature.
 - **Suns** are drawn after everything else, in one place, so switching the phase never remounts them and replays their toss.
 - **Checks:** `scripts/verify-daylight.mjs` and `scripts/verify-sunshroom.mjs`. `verify-hover.mjs` pins day, so the Sun-shroom is in the same state on every run.
+
+## 2026-12-02 — Ember character outfit
+
+Owner-requested revision: a split neon red/blue hoodie over a cream tee with two button dots, without brand marks or console shapes. The owner approved omitting lettering and hearts at the fixed portrait size; the seated view has no visible chest. Portrait brows, warm swept-hair light and shaded jaw are refined while glasses, identity, pose, hands and animation wiring remain unchanged. Locked references are untouched.

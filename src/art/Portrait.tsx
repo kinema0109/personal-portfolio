@@ -17,7 +17,7 @@ import { PixelRects } from './PixelRects'
  */
 
 const HAIR = '#202027'
-const HAIR_LIT = '#34333a'
+const HAIR_LIT = '#59505a'
 const SKIN = '#dfac8e'
 const SKIN_SHADE = '#c39077'
 const SKIN_LIT = '#e9ba9b'
@@ -27,11 +27,15 @@ const LIP = '#ab7771'
 
 const THO: Px[] = [
   [0, 0, 24, 24, C.slate],
-  // Sloped shoulders and a shallow sweater neckline, not a column neck.
-  [6, 20, 12, 4, C.red], [3, 21, 18, 3, C.red],
-  [1, 23, 22, 1, C.red], [9, 18, 6, 3, SKIN_SHADE],
-  [10, 19, 4, 2, SKIN], [8, 21, 2, 1, C.redDark],
-  [10, 22, 4, 1, C.redDark], [14, 21, 2, 1, C.redDark],
+  // Split red/blue hoodie with a cream two-button tee; no brand imagery.
+  [6, 20, 12, 4, '#ff6a4d'], [3, 21, 18, 3, '#ff6a4d'],
+  [1, 23, 22, 1, '#ff6a4d'], [16, 20, 2, 4, '#439dcc'],
+  [18, 21, 3, 3, '#439dcc'], [21, 23, 2, 1, '#439dcc'],
+  [9, 18, 6, 3, SKIN_SHADE], [10, 19, 4, 1, SKIN],
+  [9, 20, 7, 4, C.cream], [7, 20, 2, 4, '#883f4d'],
+  [16, 20, 1, 4, '#315d85'],
+  [3, 21, 4, 1, C.ochre], [18, 21, 3, 1, C.ochre],
+  [10, 21, 2, 2, '#ff6a4d'], [13, 21, 2, 2, '#439dcc'],
 
   // Short swept hair, wider at the crown, exposing the forehead.
   [8, 2, 8, 1, HAIR], [6, 3, 11, 1, HAIR],
@@ -43,13 +47,13 @@ const THO: Px[] = [
   [8, 18, 8, 1, SKIN_SHADE], [9, 18, 6, 1, SKIN],
   [7, 7, 3, 2, SKIN_LIT], [6, 9, 1, 6, SKIN_LIT],
   [17, 9, 1, 6, SKIN_SHADE], [16, 15, 1, 2, SKIN_SHADE],
-  [7, 16, 1, 1, SKIN_SHADE],
+  [15, 17, 1, 1, SKIN_SHADE],
   // Ears and slim temples. No hair crossing the forehead.
   [4, 10, 2, 3, SKIN_SHADE], [18, 10, 1, 3, SKIN_SHADE],
   [5, 7, 1, 3, HAIR], [17, 7, 1, 2, HAIR],
 
   // Brows remain distinct from the subdued thin frames.
-  [7, 9, 3, 1, '#70534a'], [14, 9, 3, 1, '#70534a'],
+  [7, 9, 3, 1, '#59433e'], [14, 9, 3, 1, '#59433e'],
   // Two 5x4 lenses: 3x2 skin interiors and a two-pixel bridge on one row.
   [6, 10, 5, 1, GLASS], [6, 11, 1, 2, GLASS],
   [10, 11, 1, 2, GLASS], [7, 13, 3, 1, GLASS],

@@ -12,7 +12,7 @@
     <meta name="author" content="Hoàng Công Thọ" />
     <meta name="robots" content="index, follow, max-image-preview:large" />
     <link rel="canonical" href="https://thohoang.vercel.app/" />
-    <meta name="theme-color" content="#161a2b" />
+    <meta name="theme-color" content="#15121f" />
 
     <!-- Google Search shows the favicon next to results only if it has its own crawlable URL (a
          data: URI is ignored) and is square with a side that is a multiple of 48px. The PNG set and
@@ -31,6 +31,9 @@
       // The app is running, so the prerendered Quick view inside #root stays hidden until React
       // replaces it (see scripts/prerender-quick.mjs).
       document.documentElement.classList.add('js')
+      // The Ember skin before first paint (src/skins/skin.ts repeats this once the bundle loads).
+      var skinParam = new URLSearchParams(location.search).get('skin')
+      if (skinParam !== 'classic') document.documentElement.dataset.skin = skinParam === 'b' ? 'b' : 'a'
       try {
         var savedPhase = localStorage.getItem('tho-vn:phase')
         if (savedPhase === 'day' || savedPhase === 'night') document.documentElement.dataset.phase = savedPhase

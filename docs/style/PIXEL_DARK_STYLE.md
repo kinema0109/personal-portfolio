@@ -1,6 +1,9 @@
-# Pixel-dark style guide (preview)
+# Pixel-dark style guide
 
-Status: **preview, not approved**. Owner review pending on the draft PR.
+Status: **variant A "Ember" approved by the owner (2026-12-02) and the default.** `?skin=classic` shows
+the look from before the skin and `?skin=b` the Arcane variant; neither is persisted. No extra
+ornaments, icons or parallax for now (§11 stays unstarted). The character's outfit follows Ember:
+see `docs/handoffs/2026-12-02-ember-outfit.md`.
 Scope: the portfolio's UI chrome — top bar, Contact button and panel, dialogue box, choices, project
 card. The room scene (`src/art/**`) and every locked reference in
 [DESIGN_CONTRACT.md](../DESIGN_CONTRACT.md) are out of scope and unchanged.

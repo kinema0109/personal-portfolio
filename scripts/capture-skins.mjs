@@ -3,7 +3,7 @@
  * open Contact panel, for the current look and each skin variant, at desktop and phone width.
  *
  * Run the dev server, then: node scripts/capture-skins.mjs [url] [outDir] [skins...]
- * Skins: current | a | b (default: all three). Output: <outDir>/<skin>-<state>-<viewport>.png
+ * Skins: current (= ?skin=classic) | a | b (default: all three). Output: <outDir>/<skin>-<state>-<viewport>.png
  */
 import { chromium } from 'playwright'
 import { mkdirSync } from 'node:fs'
@@ -20,7 +20,7 @@ const errors = []
 
 try {
   for (const skin of skins) {
-    const query = skin === 'current' ? '' : `?skin=${skin}`
+    const query = `?skin=${skin === 'current' ? 'classic' : skin}`
     for (const [vpName, viewport] of Object.entries(viewports)) {
       const page = await browser.newPage({ viewport, locale: 'en-US', reducedMotion: 'reduce' })
       page.on('pageerror', (e) => errors.push(`${skin}/${vpName}: ${e.message}`))

@@ -1,6 +1,6 @@
-/* ── Pixel-dark skin preview (docs/style/PIXEL_DARK_STYLE.md) ──────────────────────────────────
-   Opt-in through ?skin=a or ?skin=b (src/skins/skin.ts sets <html data-skin>). Without it nothing here
-   applies and the site looks exactly as before. Scope: the UI chrome only — top bar, Contact button and
+/* ── Pixel-dark skin (docs/style/PIXEL_DARK_STYLE.md) ──────────────────────────────────
+   Ember (A) is the default; ?skin=b shows Arcane and ?skin=classic the look from before the skin,
+   where nothing here applies (src/skins/skin.ts sets <html data-skin>). Scope: the UI chrome only — top bar, Contact button and
    panel, dialogue box, choices and the project card. The room's SVG art and every locked reference in
    docs/DESIGN_CONTRACT.md are untouched: no filter, tint or overlay is drawn over them except the
    edge vignette, which darkens only the outer frame of the screen.

@@ -14,7 +14,7 @@ import { applySkin, skinFromSearch } from './skins/skin'
 
 // Before the first render, so the first frame is already the right time of day.
 applyPhase(initialPhase().phase)
-// Opt-in skin preview (?skin=a|b), also before the first render.
+// Ember skin by default (?skin=classic for the old look), set before the first render.
 applySkin(skinFromSearch(window.location.search))
 
 createRoot(document.getElementById('root')!).render(

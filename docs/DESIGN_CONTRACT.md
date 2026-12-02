@@ -175,6 +175,15 @@ spends its detail on the shoulders and the collar.
 - **Suns** are drawn after everything else, in one place, so switching the phase never remounts them and replays their toss.
 - **Checks:** `scripts/verify-daylight.mjs` and `scripts/verify-sunshroom.mjs`. `verify-hover.mjs` pins day, so the Sun-shroom is in the same state on every run.
 
-## 2026-12-02 — Ember character outfit
+## 2026-12-02 — Thọ redrawn: design E1
 
-Owner-requested revision: a split neon red/blue hoodie over a cream tee with two button dots, without brand marks or console shapes. The owner approved omitting lettering and hearts at the fixed portrait size; the seated view has no visible chest. Portrait brows, warm swept-hair light and shaded jaw are refined while glasses, identity, pose, hands and animation wiring remain unchanged. Locked references are untouched.
+The owner picked E1, drawn by Codex in `be961ac`. These are approved:
+
+- **Figure**: Thọ sits turned towards the visitor, with glasses, a terracotta overshirt and a light tee.
+  One hand rests on his thigh and the other is at the keyboard. No brand marks.
+- **Legs**: his thighs, knees and feet are drawn. This replaces the 2026-09-16 rule against legs.
+- **Chair**: the back is lower and the seat is wider, so his body shows.
+- **Portrait**: 24x32 units in a 76x100 px frame, so the art shows at 72x96 px. The face and mouth keep
+  their old coordinates.
+
+Locked references, the hover rim, breathing, typing and talking keep working as before.

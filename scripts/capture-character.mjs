@@ -1,5 +1,5 @@
 /**
- * Native-size crops of Thọ for the outfit/face pass (docs/handoffs/2026-12-02-ember-outfit.md):
+ * Native-size crops of Thọ for the outfit/face pass (design E1):
  * the seated figure in the room and the dialogue portrait, at 1440×900 and deviceScaleFactor 1, so
  * the crop is judged at 1:1 as the seated-figure handoff requires. Also a 4× nearest-neighbour copy
  * of each for checking single pixels — never for judging the drawing.
@@ -21,8 +21,8 @@ try {
   await page.goto(url)
   await page.waitForTimeout(1500)
   await page.screenshot({ path: `${out}/${label}-room.png` })
-  // The head and shoulders at the desk, as in docs/handoffs/2026-09-16-seated-figure.md.
-  const figure = { x: 560, y: 260, width: 180, height: 190 }
+  // The whole seated figure, from head to feet.
+  const figure = { x: 520, y: 260, width: 260, height: 340 }
   await page.screenshot({ path: `${out}/${label}-figure-1x.png`, clip: figure })
   const portrait = await page.locator('.portrait').boundingBox()
   await page.screenshot({ path: `${out}/${label}-portrait-1x.png`, clip: portrait })

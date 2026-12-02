@@ -130,3 +130,23 @@ One commit on this branch touching only `src/art/Portrait.tsx` and the `develope
 `developerArm` / `handA` / `handB` arrays (and their comment) in `src/art/ApartmentScene.tsx`, plus a
 dated note at the end of `docs/DESIGN_CONTRACT.md` describing the outfit. Report the commit SHA and
 the four `after-*` capture paths. Do not touch locked references, the skin CSS or the review page.
+
+## Revision (owner, 2026-12-02): read as a Nintendo fan, still with no brand
+
+Supersedes the motif and colour choices above where they differ. The owner wants visitors to
+recognise him as a Nintendo fan through generic gaming cues only. Still no logo, name, character
+or console shape.
+
+- **Overshirt or hoodie**: a **neon red and neon blue split**, with one side or one sleeve each, for a two-tone
+  controller feel. Keep both a step darker than pure neon so the Ember lighting and the 1-unit gold
+  rim still read, and keep both lighter than the wall.
+- **Tee print**: **round A/B buttons**, with a small pixel **"1-UP"** and **three pixel heart containers**.
+  "1-UP" is drawn as pixels in code; it is the only lettering allowed on the shirt.
+- **Not allowed**: mushrooms, a plumber's cap or moustache, an exact Joy-Con outline, any console
+  silhouette, Nintendo's name or logo, or any character.
+- If the first pass is already committed, adjust it in a follow-up commit.
+
+**Portrait simplification (coordinator, 2026-12-02):** Codex found that the 72 px portrait cannot hold
+legible lettering or hearts. Approved result: the portrait shows the neon red and blue hoodie and two
+round button dots on the tee, with no lettering and no hearts. The "1-UP" and the hearts go on the
+seated figure in the room if they fit there; otherwise they are left out.

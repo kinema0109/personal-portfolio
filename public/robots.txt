@@ -2,4 +2,4 @@
 User-agent: *
 Allow: /
 
-Sitemap: https://thohoang.vercel.app/sitemap.xml
+Sitemap: https://hoangcongtho.link/sitemap.xml

@@ -5,19 +5,8 @@ import { useLocale } from '../i18n/LocaleProvider'
 import { C, type Px } from './palette'
 import { PixelRects } from './PixelRects'
 
-/**
- * Thọ's portrait, 24×24, drawn from his own photograph.
- *
- * 24 is not arbitrary: the frame is 72 screen pixels, so one portrait pixel covers three, the same
- * as one pixel of the room. The old portrait was 16×16, which could not hold a face with glasses —
- * the eyes and the frames landed on the same row.
- *
- * Photo-led revision: swept hair and exposed forehead, broad face, added light frames.
- * Grid, frame size and talking wiring are unchanged. Visual likeness awaits owner review.
- */
-
 const HAIR = '#202027'
-const HAIR_LIT = '#34333a'
+const HAIR_LIT = '#59505a'
 const SKIN = '#dfac8e'
 const SKIN_SHADE = '#c39077'
 const SKIN_LIT = '#e9ba9b'
@@ -25,13 +14,28 @@ const GLASS = '#675653'
 const EYE = '#352c2c'
 const LIP = '#ab7771'
 
+/** Thọ's 24×32 portrait. The original likeness sits above the new overshirt and tee. */
 const THO: Px[] = [
-  [0, 0, 24, 24, C.slate],
-  // Sloped shoulders and a shallow sweater neckline, not a column neck.
-  [6, 20, 12, 4, C.red], [3, 21, 18, 3, C.red],
-  [1, 23, 22, 1, C.red], [9, 18, 6, 3, SKIN_SHADE],
-  [10, 19, 4, 2, SKIN], [8, 21, 2, 1, C.redDark],
-  [10, 22, 4, 1, C.redDark], [14, 21, 2, 1, C.redDark],
+  [0, 0, 24, 32, C.slate],
+  // Terracotta overshirt over a light crew-neck tee.
+  [8, 19, 1, 1, '#573e46'], [9, 19, 1, 1, '#a4776a'], [10, 19, 2, 1, '#e9ba9b'], [12, 19, 3, 1, '#dfac8e'],
+  [15, 19, 2, 1, '#573e46'], [17, 19, 1, 1, '#191923'], [7, 20, 1, 1, '#191923'], [8, 20, 1, 2, '#a4776a'],
+  [9, 20, 2, 1, '#573e46'], [11, 20, 4, 2, '#dfac8e'], [15, 20, 1, 1, '#573e46'], [16, 20, 1, 1, '#a4776a'],
+  [17, 20, 1, 1, '#573e46'], [18, 20, 2, 1, '#191923'], [6, 21, 1, 1, '#191923'], [7, 21, 1, 1, '#573e46'],
+  [9, 21, 1, 1, '#573e46'], [10, 21, 1, 1, '#8a7d69'], [15, 21, 2, 2, '#573e46'], [17, 21, 2, 1, '#a4776a'],
+  [19, 21, 3, 1, '#191923'], [4, 22, 2, 1, '#191923'], [6, 22, 1, 1, '#573e46'], [7, 22, 1, 1, '#a4776a'],
+  [8, 22, 2, 1, '#573e46'], [10, 22, 2, 1, '#8a7d69'], [12, 22, 1, 1, '#dfac8e'], [13, 22, 2, 1, '#8a7d69'],
+  [17, 22, 1, 1, '#a4776a'], [18, 22, 3, 1, '#573e46'], [21, 22, 2, 1, '#191923'], [2, 23, 3, 1, '#191923'],
+  [5, 23, 1, 1, '#a4776a'], [6, 23, 3, 2, '#573e46'], [9, 23, 4, 1, '#e6d9bc'], [13, 23, 1, 1, '#bead90'],
+  [14, 23, 1, 2, '#8a7d69'], [15, 23, 7, 2, '#573e46'], [22, 23, 1, 1, '#191923'], [1, 24, 2, 1, '#191923'],
+  [3, 24, 2, 1, '#a4776a'], [5, 24, 1, 2, '#7c5654'], [9, 24, 5, 2, '#e6d9bc'], [22, 24, 2, 1, '#191923'],
+  [0, 25, 2, 1, '#191923'], [2, 25, 2, 1, '#a4776a'], [4, 25, 1, 1, '#573e46'], [6, 25, 2, 1, '#573e46'],
+  [8, 25, 1, 1, '#bead90'], [14, 25, 10, 1, '#573e46'], [0, 26, 1, 2, '#7c5654'], [1, 26, 2, 1, '#a4776a'],
+  [3, 26, 2, 2, '#573e46'], [5, 26, 2, 6, '#7c5654'], [7, 26, 1, 1, '#573e46'], [8, 26, 6, 3, '#e6d9bc'],
+  [14, 26, 2, 1, '#573e46'], [16, 26, 1, 1, '#bead90'], [17, 26, 7, 4, '#573e46'], [1, 27, 1, 1, '#573e46'],
+  [2, 27, 1, 1, '#a4776a'], [7, 27, 1, 5, '#bead90'], [14, 27, 1, 1, '#8a7d69'], [15, 27, 1, 1, '#573e46'],
+  [16, 27, 1, 3, '#7c5654'], [0, 28, 5, 4, '#573e46'], [14, 28, 2, 1, '#8a7d69'], [8, 29, 5, 3, '#e6d9bc'],
+  [13, 29, 3, 2, '#8a7d69'], [16, 30, 8, 1, '#573e46'], [13, 31, 4, 1, '#8a7d69'], [17, 31, 7, 1, '#573e46'],
 
   // Short swept hair, wider at the crown, exposing the forehead.
   [8, 2, 8, 1, HAIR], [6, 3, 11, 1, HAIR],
@@ -43,13 +47,13 @@ const THO: Px[] = [
   [8, 18, 8, 1, SKIN_SHADE], [9, 18, 6, 1, SKIN],
   [7, 7, 3, 2, SKIN_LIT], [6, 9, 1, 6, SKIN_LIT],
   [17, 9, 1, 6, SKIN_SHADE], [16, 15, 1, 2, SKIN_SHADE],
-  [7, 16, 1, 1, SKIN_SHADE],
+  [15, 17, 1, 1, SKIN_SHADE],
   // Ears and slim temples. No hair crossing the forehead.
   [4, 10, 2, 3, SKIN_SHADE], [18, 10, 1, 3, SKIN_SHADE],
   [5, 7, 1, 3, HAIR], [17, 7, 1, 2, HAIR],
 
   // Brows remain distinct from the subdued thin frames.
-  [7, 9, 3, 1, '#70534a'], [14, 9, 3, 1, '#70534a'],
+  [7, 9, 3, 1, '#59433e'], [14, 9, 3, 1, '#59433e'],
   // Two 5x4 lenses: 3x2 skin interiors and a two-pixel bridge on one row.
   [6, 10, 5, 1, GLASS], [6, 11, 1, 2, GLASS],
   [10, 11, 1, 2, GLASS], [7, 13, 3, 1, GLASS],
@@ -91,7 +95,7 @@ export function Portrait({ speaker, talkKey, talkFlaps }: PortraitProps) {
   if (!portrait) return null
   return (
     <div className="portrait" title={ui.portrait}>
-      <svg viewBox="0 0 24 24" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
+      <svg viewBox="0 0 24 32" shapeRendering="crispEdges" aria-hidden="true" focusable="false">
         <PixelRects px={portrait.px} />
         <g key={talkKey} className="f-talk" style={{ '--talk': talkFlaps } as CSSProperties}>
           <PixelRects px={portrait.mouth} />

@@ -1,0 +1,401 @@
+/* ── Pixel-dark skin (docs/style/PIXEL_DARK_STYLE.md) ──────────────────────────────────
+   Ember (A) is the default; ?skin=b shows Arcane and ?skin=classic the look from before the skin,
+   where nothing here applies (src/skins/skin.ts sets <html data-skin>). Scope: the UI chrome only — top bar, Contact button and
+   panel, dialogue box, choices and the project card. The room's SVG art and every locked reference in
+   docs/DESIGN_CONTRACT.md are untouched: no filter, tint or overlay is drawn over them except the
+   edge vignette, which darkens only the outer frame of the screen.
+
+   Variant A "Ember": warm gold and ember-red light on a violet-black base.
+   Variant B "Arcane": mint and cyan light on a plum-blue base, gold kept for one highlight. */
+
+:root[data-skin] {
+  /* Values: base ramp (shared), accents per variant below. */
+  --sk-void: #0c0a14; /* outlines and the deepest shadow */
+  --sk-bg: #15121f; /* page / bar background */
+  --sk-panel: #1f1a2d; /* panel fill */
+  --sk-panel-2: #2a2340; /* raised fill: chips, inputs, hover */
+  --sk-bevel: #4a3f63; /* 1px inner highlight on a frame's top/left */
+  --sk-line: #74669a; /* resting frame line: 3.3:1 on panel (WCAG 1.4.11) */
+  --sk-text: #ece6f5; /* body text on panel: 13.8:1 */
+  --sk-text-dim: #b3a9c9; /* secondary text on panel: 7.6:1 */
+  --sk-px: 2px; /* one art pixel at UI scale */
+
+  --sk-font-pixel: 'VT323', var(--font-label);
+  --sk-step: steps(3, jump-end);
+  --sk-ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+:root[data-skin='a'] {
+  --sk-accent: #f2b544; /* gold: primary action, titles. 9.2:1 on panel */
+  --sk-accent-ink: #1a1208; /* text on a gold fill: 10.1:1 */
+  --sk-accent-2: #ff6a4d; /* ember: labels, live states. 6.0:1 on panel */
+  --sk-rim: #ffd98a; /* rim light, top edge of lit frames */
+  --sk-glow: rgb(242 181 68 / 0.45);
+  --sk-glow-2: rgb(255 106 77 / 0.35);
+  --sk-mote-1: #ffcf6b;
+  --sk-mote-2: #ff7a4f;
+}
+
+:root[data-skin='b'] {
+  --sk-bg: #11131f;
+  --sk-panel: #191b2c;
+  --sk-panel-2: #23263d;
+  --sk-bevel: #3a4163;
+  --sk-line: #5e6a9c;
+  --sk-text: #e6ecf7;
+  --sk-text-dim: #a7b2cc;
+  --sk-accent: #5fe3a1; /* mint: primary action, titles. 10.5:1 on panel */
+  --sk-accent-ink: #07160f; /* text on a mint fill: 11.5:1 */
+  --sk-accent-2: #6fd3ff; /* cyan: labels, live states. 10.1:1 on panel */
+  --sk-rim: #c6fff0;
+  --sk-glow: rgb(95 227 161 / 0.4);
+  --sk-glow-2: rgb(111 211 255 / 0.35);
+  --sk-mote-1: #8fffd0;
+  --sk-mote-2: #7fc8ff;
+}
+
+/* ── Page, vignette and floating motes ──────────────────────────────────────────────────────── */
+:root[data-skin] body {
+  background: var(--sk-bg);
+}
+/* Edge vignette: lighting on the screen's outer frame only, so the room's centre — where the
+   locked references hang — keeps its own colours. */
+:root[data-skin] .app::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  pointer-events: none;
+  background: radial-gradient(ellipse 75% 70% at 50% 45%, transparent 62%, rgb(8 6 14 / 0.55) 100%);
+}
+/* Motes: a handful of 2-3px squares drifting up, stepped so they move on the pixel grid. A decoration
+   seen once per visit, slow (24 s), above the room and below every control. Off under reduced motion. */
+:root[data-skin] .app::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  top: 100%;
+  width: 3px;
+  height: 3px;
+  z-index: 1;
+  pointer-events: none;
+  opacity: 0.7;
+  background: var(--sk-mote-1);
+  box-shadow:
+    8vw -12vh 0 0 var(--sk-mote-1),
+    17vw -48vh 0 -1px var(--sk-mote-2),
+    29vw -30vh 0 0 var(--sk-mote-1),
+    41vw -66vh 0 -1px var(--sk-mote-2),
+    55vw -20vh 0 0 var(--sk-mote-1),
+    63vw -84vh 0 -1px var(--sk-mote-1),
+    74vw -40vh 0 0 var(--sk-mote-2),
+    86vw -70vh 0 -1px var(--sk-mote-1),
+    93vw -16vh 0 0 var(--sk-mote-2),
+    12vw -92vh 0 -1px var(--sk-mote-2),
+    47vw -104vh 0 0 var(--sk-mote-1),
+    81vw -118vh 0 -1px var(--sk-mote-2);
+  animation: sk-drift 24s steps(96, jump-end) infinite;
+}
+@keyframes sk-drift {
+  from { transform: translateY(0); }
+  to { transform: translateY(-130vh); }
+}
+
+/* ── Frames ─────────────────────────────────────────────────────────────────────────────────
+   The pixel frame: a dark outline drawn as four offset shadows, which leaves the corners notched
+   the way a hand-drawn 9-slice frame is, plus a 1px bevel on the inside top. No border-radius. */
+:root[data-skin] :is(.dialogue, .doc > .paper, .contact-pop, .choice-menu) {
+  background: var(--sk-panel);
+  color: var(--sk-text);
+  border: var(--sk-px) solid var(--sk-line);
+  box-shadow:
+    0 calc(var(--sk-px) * -1) 0 0 var(--sk-void),
+    0 var(--sk-px) 0 0 var(--sk-void),
+    calc(var(--sk-px) * -1) 0 0 0 var(--sk-void),
+    var(--sk-px) 0 0 0 var(--sk-void),
+    inset 0 1px 0 0 var(--sk-bevel),
+    6px 6px 0 0 rgb(4 3 8 / 0.55);
+}
+
+/* ── Top bar ────────────────────────────────────────────────────────────────────────────────── */
+:root[data-skin] .topbar {
+  background: linear-gradient(180deg, rgb(12 10 20 / 0.96), rgb(21 18 31 / 0.88));
+  border-bottom: var(--sk-px) solid var(--sk-void);
+  box-shadow: 0 1px 0 0 var(--sk-line);
+}
+:root[data-skin] .brand-name {
+  font-family: var(--sk-font-pixel);
+  font-size: 1.45rem;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.06em;
+  color: var(--sk-text);
+  text-shadow: 0 0 8px var(--sk-glow);
+}
+:root[data-skin] .brand-role {
+  font-family: var(--sk-font-pixel);
+  font-size: 1.1rem;
+  color: var(--sk-accent);
+}
+:root[data-skin] .nav-btn {
+  font-family: var(--sk-font-pixel);
+  font-size: 1.05rem;
+  font-weight: 400;
+  letter-spacing: 0.03em;
+  background: var(--sk-panel);
+  border-color: var(--sk-line);
+  color: var(--sk-text);
+  transition: transform 120ms var(--sk-ease-out);
+}
+:root[data-skin] .nav-btn:hover {
+  border-color: var(--sk-accent);
+}
+
+/* The Contact button: the one primary action in the bar, so it is the one lit object. */
+:root[data-skin] .nav-btn.nav-contact {
+  background: var(--sk-accent);
+  border-color: var(--sk-rim);
+  color: var(--sk-accent-ink);
+  box-shadow:
+    0 -2px 0 0 var(--sk-void),
+    0 2px 0 0 var(--sk-void),
+    -2px 0 0 0 var(--sk-void),
+    2px 0 0 0 var(--sk-void),
+    0 0 12px 1px var(--sk-glow);
+}
+:root[data-skin] .nav-btn.nav-contact:is(:hover, [aria-expanded='true']) {
+  background: var(--sk-rim);
+  color: var(--sk-accent-ink);
+  box-shadow:
+    0 -2px 0 0 var(--sk-void),
+    0 2px 0 0 var(--sk-void),
+    -2px 0 0 0 var(--sk-void),
+    2px 0 0 0 var(--sk-void),
+    0 0 18px 3px var(--sk-glow);
+}
+:root[data-skin] :is(.nav-btn, .btn, .choice):active {
+  transform: translateY(1px);
+}
+:root[data-skin] .nav-btn.nav-cv {
+  border-color: var(--sk-accent);
+  color: var(--sk-accent);
+}
+:root[data-skin] .nav-btn.nav-cv:hover {
+  background: var(--sk-panel-2);
+  color: var(--sk-rim);
+}
+
+/* Contact panel. The LinkedIn mark cuts its "in" out in var(--paper); on a dark link that cut-out
+   must be the link's own fill. */
+:root[data-skin] :is(.doc > .paper, .contact-pop) .contact-link {
+  --paper: var(--sk-panel-2);
+}
+:root[data-skin] .contact-pop-title {
+  font-family: var(--sk-font-pixel);
+  font-size: 1.2rem;
+  font-weight: 400;
+  color: var(--sk-accent-2);
+}
+:root[data-skin] :is(.doc > .paper, .contact-pop) .contact-link {
+  background: var(--sk-panel-2);
+  border-color: var(--sk-line);
+  color: var(--sk-text);
+}
+:root[data-skin] :is(.doc > .paper, .contact-pop) .contact-link:hover {
+  border-color: var(--sk-accent);
+  color: var(--sk-rim);
+}
+:root[data-skin] :is(.doc > .paper, .contact-pop) .btn.contact-copy {
+  font-family: var(--sk-font-pixel);
+  font-size: 1.1rem;
+  background: var(--sk-accent);
+  border-color: var(--sk-accent);
+  color: var(--sk-accent-ink);
+}
+:root[data-skin] :is(.doc > .paper, .contact-pop) .btn.contact-copy:hover {
+  background: var(--sk-rim);
+  border-color: var(--sk-rim);
+}
+
+/* ── Dialogue box ───────────────────────────────────────────────────────────────────────────── */
+:root[data-skin] .dialogue {
+  background: rgb(from var(--sk-panel) r g b / 0.95);
+}
+:root[data-skin] .speaker {
+  font-family: var(--sk-font-pixel);
+  font-size: 1.3rem;
+  font-weight: 400;
+  color: var(--sk-accent);
+  text-shadow: 0 0 6px var(--sk-glow);
+}
+:root[data-skin] .lines {
+  color: var(--sk-text);
+}
+:root[data-skin] .choice {
+  font-family: var(--sk-font-pixel);
+  background: var(--sk-panel-2);
+  border: var(--sk-px) solid var(--sk-line);
+  color: var(--sk-text);
+}
+:root[data-skin] .choice-label {
+  font-size: 1.15rem;
+  font-weight: 400;
+}
+:root[data-skin] .choice-hint,
+:root[data-skin] .choices > li:first-child .choice-hint {
+  color: var(--sk-text-dim);
+}
+/* A lit choice (hovered or focused) has the accent fill, so its hint takes the dark ink. */
+:root[data-skin] .choices > li > .choice:is(:hover, :focus-visible) .choice-hint {
+  color: var(--sk-accent-ink);
+}
+:root[data-skin] .choices > li:first-child .choice {
+  background: var(--sk-panel-2);
+  border-color: var(--sk-accent);
+  color: var(--sk-accent);
+  box-shadow: inset 0 0 0 1px var(--sk-void), 0 0 10px 0 var(--sk-glow);
+}
+:root[data-skin] .choices > li > .choice:is(:hover, :focus-visible) {
+  background: var(--sk-accent);
+  border-color: var(--sk-rim);
+  color: var(--sk-accent-ink);
+}
+:root[data-skin] .choices > li:first-child .choice-key,
+:root[data-skin] .choices > li > .choice:is(:hover, :focus-visible) .choice-key {
+  color: inherit;
+}
+:root[data-skin] .btn-next {
+  font-family: var(--sk-font-pixel);
+  font-size: 1.1rem;
+  background: var(--sk-accent);
+  border-color: var(--sk-rim);
+  color: var(--sk-accent-ink);
+  box-shadow: 0 0 10px 0 var(--sk-glow);
+}
+:root[data-skin] .btn-next:hover:not(:disabled) {
+  background: var(--sk-rim);
+}
+:root[data-skin] .controls .btn {
+  color: var(--sk-text-dim);
+}
+:root[data-skin] .controls .btn:hover:not(:disabled) {
+  color: var(--sk-accent);
+}
+:root[data-skin] .portrait {
+  border-color: var(--sk-line);
+  box-shadow: 0 0 0 2px var(--sk-void), 0 -1px 0 2px var(--sk-rim);
+}
+
+/* ── Project card ───────────────────────────────────────────────────────────────────────────
+   Dark panel with corner brackets (four L-shapes in the accent) and a rim-lit top edge. */
+:root[data-skin] .doc > .paper {
+  --sk-bracket: 10px;
+  background:
+    linear-gradient(var(--sk-accent), var(--sk-accent)) top left / var(--sk-bracket) 2px no-repeat,
+    linear-gradient(var(--sk-accent), var(--sk-accent)) top left / 2px var(--sk-bracket) no-repeat,
+    linear-gradient(var(--sk-accent), var(--sk-accent)) top right / var(--sk-bracket) 2px no-repeat,
+    linear-gradient(var(--sk-accent), var(--sk-accent)) top right / 2px var(--sk-bracket) no-repeat,
+    linear-gradient(var(--sk-accent), var(--sk-accent)) bottom left / var(--sk-bracket) 2px no-repeat,
+    linear-gradient(var(--sk-accent), var(--sk-accent)) bottom left / 2px var(--sk-bracket) no-repeat,
+    linear-gradient(var(--sk-accent), var(--sk-accent)) bottom right / var(--sk-bracket) 2px no-repeat,
+    linear-gradient(var(--sk-accent), var(--sk-accent)) bottom right / 2px var(--sk-bracket) no-repeat,
+    linear-gradient(180deg, rgb(from var(--sk-accent) r g b / 0.08), transparent 120px),
+    var(--sk-panel);
+  border-color: var(--sk-line);
+  box-shadow:
+    0 -2px 0 0 var(--sk-void),
+    0 2px 0 0 var(--sk-void),
+    -2px 0 0 0 var(--sk-void),
+    2px 0 0 0 var(--sk-void),
+    inset 0 1px 0 0 var(--sk-rim),
+    6px 6px 0 0 rgb(4 3 8 / 0.55),
+    0 0 24px -6px var(--sk-glow);
+}
+/* Panels the skin turns dark (project, CV, gallery, case study, Contact). Every rule written for the
+   cream paper reads these tokens, so remapping them here keeps tabs, link buttons and meta text
+   readable on the dark fill. The Quick view sheet stays cream paper and keeps the originals. */
+:root[data-skin] :is(.doc > .paper, .contact-pop) {
+  --ink: var(--sk-text);
+  --ink-soft: var(--sk-text-dim);
+  --red: var(--sk-accent);
+  --red-dark: var(--sk-accent-2);
+  --cream-dim: var(--sk-line);
+}
+:root[data-skin] :is(.doc > .paper, .contact-pop) a {
+  color: var(--sk-accent-2);
+}
+:root[data-skin] .doc > .paper .tab[aria-pressed='true'] {
+  color: var(--sk-accent);
+  border-bottom-color: var(--sk-accent);
+}
+:root[data-skin] .paper :focus-visible {
+  outline-color: var(--sk-accent);
+}
+:root[data-skin] .doc > .paper .eyebrow {
+  font-family: var(--sk-font-pixel);
+  font-size: 1.05rem;
+  font-weight: 400;
+  letter-spacing: 0.04em;
+  color: var(--sk-text-dim);
+}
+:root[data-skin] .doc > .paper .paper-title {
+  font-family: var(--sk-font-pixel);
+  font-size: 2.1rem;
+  font-weight: 400;
+  line-height: 1;
+  letter-spacing: 0.02em;
+  color: var(--sk-accent);
+  text-shadow: 0 0 10px var(--sk-glow);
+}
+:root[data-skin] .doc > .paper .detail-list dt {
+  font-family: var(--sk-font-pixel);
+  font-size: 1.05rem;
+  font-weight: 400;
+  letter-spacing: 0.08em;
+  color: var(--sk-accent-2);
+}
+:root[data-skin] .doc > .paper .bullets li::marker {
+  color: var(--sk-accent);
+  content: '▪ ';
+}
+:root[data-skin] .doc > .paper .chips li {
+  padding: 1px 7px;
+  background: var(--sk-panel-2);
+  border: 1px solid var(--sk-line);
+  box-shadow: inset 0 1px 0 0 var(--sk-bevel);
+  color: var(--sk-text);
+  font-family: var(--sk-font-pixel);
+  font-size: 1rem;
+}
+:root[data-skin] .doc > .paper .tag {
+  color: var(--sk-accent-2);
+}
+:root[data-skin] .doc-nav .btn {
+  background: var(--sk-panel-2);
+  border-color: var(--sk-line);
+  color: var(--sk-text);
+}
+:root[data-skin] .doc {
+  scrollbar-color: var(--sk-line) transparent;
+}
+
+:root[data-skin] .choice-menu {
+  background: rgb(from var(--sk-panel) r g b / 0.92);
+  scrollbar-color: var(--sk-line) transparent;
+}
+:root[data-skin] :focus-visible {
+  outline-color: var(--sk-accent);
+}
+
+/* ── Reduced motion: no drift, no press nudge; the glow stays (it is light, not movement). ─── */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-skin] .app::after {
+    display: none;
+  }
+}
+
+/* The panel takes focus when it opens. Its ring sits clear of the frame so the corner brackets stay
+   readable; the ring itself is unchanged, since it is a keyboard user's only cue. */
+:root[data-skin] .doc:focus-visible {
+  outline-offset: 4px;
+}

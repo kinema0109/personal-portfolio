@@ -588,8 +588,9 @@ p {
   grid-area: portrait;
   position: relative;
   display: none;
-  width: 72px;
-  height: 72px;
+  /* The 24x32 art at 3px per unit, plus the 2px border on each side. */
+  width: 76px;
+  height: 100px;
   border: 2px solid var(--cream-dim);
   box-shadow: 0 0 0 2px var(--night);
   background: var(--slate);
@@ -1871,8 +1872,8 @@ p {
     border-width: 0.0625rem;
   }
   .portrait {
-    width: 4.5rem;
-    height: 4.5rem;
+    width: 4.75rem;
+    height: 6.25rem;
     border-width: 0.125rem;
     box-shadow: 0 0 0 0.125rem var(--night);
   }

@@ -241,6 +241,27 @@
   font-size: 1.15rem;
   font-weight: 400;
 }
+/* VT323 draws small, so a project's outcome needs 16px to be read. */
+:root[data-skin] .choice-hint {
+  font-size: 1rem;
+  line-height: 1.15;
+}
+/* Phones: the two-column menu must not climb over the desk and the shelf. */
+@media (max-width: 699px) {
+  :root[data-skin] .choice-hint {
+    font-size: 0.9rem;
+    line-height: 1.1;
+  }
+  :root[data-skin] .choice {
+    gap: 5px;
+    padding: 3px 5px 3px 4px;
+  }
+}
+@media (max-width: 359px) {
+  :root[data-skin] .choice-hint {
+    font-size: 0.8rem;
+  }
+}
 :root[data-skin] .choice-hint,
 :root[data-skin] .choices > li:first-child .choice-hint {
   color: var(--sk-text-dim);

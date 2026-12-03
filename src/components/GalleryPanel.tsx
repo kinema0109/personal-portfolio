@@ -99,7 +99,7 @@ export function GalleryPanel({ onClose }: { onClose: () => void }) {
           <span className="album-number" aria-live="polite" aria-atomic="true">
             {String(index + 1).padStart(2, '0')} / {String(galleryItems.length).padStart(2, '0')}
           </span>
-          <span className="album-hint-text">{last ? labels.lastPage : labels.keyHint}</span>
+          <span className={`album-hint-text${last ? '' : ' album-hint-keys'}`}>{last ? labels.lastPage : labels.keyHint}</span>
         </span>
         <button type="button" className="btn album-next" onClick={() => last ? onClose() : setIndex(i => i + 1)}>
           {last ? labels.finish : labels.next} {last ? '✓' : '→'}

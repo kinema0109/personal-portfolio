@@ -2251,3 +2251,85 @@ p {
     display: none;
   }
 }
+
+/* ── Readability and reach (unslop review, 2026-12-03) ───────────
+   Chrome only: nothing here draws over the room or its locked art. */
+
+/* Quick view: small labels read on the cream paper (ochre was 2.4:1). */
+.quick-label {
+  font-size: 0.78rem;
+  color: var(--red-dark);
+}
+/* Inline padding: a finger gets at least 24px of height and no line moves. */
+.quick-sheet :is(.quick-links, .quick-others) a {
+  padding-block: 4px;
+}
+/* A case diagram still dims what the current line is not about, but its names stay readable. */
+.case-block,
+.case-edge {
+  opacity: 0.7;
+}
+/* Touch screens have no Esc or arrow keys. */
+@media (hover: none) and (pointer: coarse) {
+  .album-close kbd,
+  .quick-close kbd,
+  .album-hint-keys {
+    display: none;
+  }
+  /* The bar's buttons look the same and catch a tap over the bar's full height. */
+  .nav-btn {
+    position: relative;
+  }
+  .nav-btn::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0;
+  }
+}
+/* On the narrowest phones the bar tightens, so nothing leaves the screen. */
+@media (max-width: 359px) {
+  .topbar {
+    padding-inline: 6px;
+  }
+  .topnav {
+    gap: 4px;
+  }
+  .topbar .nav-btn {
+    padding-inline: 6px;
+  }
+  .doc .tab {
+    padding-inline: 4px;
+  }
+}
+/* Tabs wrap when the panel is too narrow for one row. */
+.doc .tabs {
+  flex-wrap: wrap;
+}
+/* A panel with more text below its edge fades there; the fade goes once its end is reached. Without
+   scroll timelines the panel looks as it did. */
+@supports (animation-timeline: scroll()) {
+  .doc::after {
+    content: '';
+    position: sticky;
+    display: block;
+    bottom: 0;
+    height: 36px;
+    margin-top: -36px;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(transparent, rgb(12 10 20 / 0.95));
+    animation: more-below linear both;
+    animation-timeline: scroll(nearest block);
+  }
+}
+/* Not movement of its own: it follows the reader's scroll, so it stays under reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .doc::after {
+    animation: more-below linear both !important;
+    animation-timeline: scroll(nearest block) !important;
+  }
+}
+@keyframes more-below {
+  0%, 90% { opacity: 1; }
+  100% { opacity: 0; }
+}

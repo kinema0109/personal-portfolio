@@ -64,11 +64,15 @@ export function QuickSheet({ content, page = false }: { content: Content; page?:
               </p>
               <p className="quick-outcome">{p.outcome}</p>
               <p className="quick-links">
-                <a href={targetToHash({ kind: 'project', id: p.id })}>{q.details}</a>
+                <a href={targetToHash({ kind: 'project', id: p.id })} aria-label={`${q.details}: ${p.name}`}>
+                  {q.details}
+                </a>
                 {p.relatedNode && (
                   <>
                     {' · '}
-                    <a href={targetToHash({ kind: 'node', id: p.relatedNode })}>{q.caseStudy}</a>
+                    <a href={targetToHash({ kind: 'node', id: p.relatedNode })} aria-label={`${q.caseStudy}: ${p.name}`}>
+                      {q.caseStudy}
+                    </a>
                   </>
                 )}
               </p>

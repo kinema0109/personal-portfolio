@@ -224,6 +224,9 @@ export default function App() {
       />
 
       <header className="topbar" ref={topRef}>
+        <h1 className="visually-hidden">
+          {site.name}, {content.text.role}
+        </h1>
         <button type="button" className="brand" onClick={() => act({ type: 'home' })}>
           {/* On a phone the bar also carries Quick view, Contact and the CV, so only the given name
               shows there; the full name is on the Quick view, the profile and the CV. */}
@@ -306,6 +309,8 @@ export default function App() {
           <button
             type="button"
             className="dismiss-backdrop"
+            // A pointer shortcut only: Esc and the visible Back do the same from the keyboard.
+            tabIndex={-1}
             aria-label={ui.back}
             onClick={() => act({ type: 'back' })}
           />

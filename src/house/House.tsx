@@ -234,6 +234,7 @@ export function House() {
         taken.push(words)
         say.style.left = `${left}px`
         say.style.top = `${up}px`
+        say.style.setProperty('--at', `${Math.round(Math.max(14, Math.min(say.offsetWidth - 18, (x - view.x) * size.scale - left - 2)))}px`)
       }
       // No label where words stand.
       if (tag.current) tag.current.style.visibility = covered ? 'hidden' : ''

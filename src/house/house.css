@@ -18,6 +18,10 @@
 .house-label { position: absolute; left: 0; top: 0; padding: 2px 8px 3px; width: max-content; max-width: calc(100vw - 16px); text-wrap: balance; pointer-events: none; }
 .house kbd { font: inherit; padding: 0 5px; margin-left: 6px; color: var(--key); background: var(--sk-accent, #f2b544); }
 .house-line { position: absolute; z-index: 1; margin: 0; padding: 5px 10px 6px; width: max-content; max-width: min(400px, calc(100vw - 16px)); text-wrap: balance; color: var(--pen); background: var(--paper); border-color: var(--pen); pointer-events: none; }
+/* Points down at who speaks; `--at` is where that is, from the box's left edge. */
+.house-line::before, .house-line::after { content: ''; position: absolute; top: 100%; left: var(--at, 50%); transform: translateX(-50%); }
+.house-line::before { width: 16px; height: 8px; background: var(--pen); clip-path: polygon(0 0, 16px 0, 16px 2px, 14px 2px, 14px 4px, 12px 4px, 12px 6px, 10px 6px, 10px 8px, 6px 8px, 6px 6px, 4px 6px, 4px 4px, 2px 4px, 2px 2px, 0 2px); }
+.house-line::after { width: 12px; height: 6px; background: var(--paper); clip-path: polygon(0 0, 12px 0, 12px 2px, 10px 2px, 10px 4px, 8px 4px, 8px 6px, 4px 6px, 4px 4px, 2px 4px, 2px 2px, 0 2px); }
 .house-line.is-quiet { width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
 .house-back, .house-switches { position: absolute; top: max(12px, env(safe-area-inset-top)); }
 .house-back, .house-switch { display: inline-flex; align-items: center; min-height: 44px; padding: 0 clamp(6px, 2vw, 12px); background: var(--ground); text-decoration: none; }

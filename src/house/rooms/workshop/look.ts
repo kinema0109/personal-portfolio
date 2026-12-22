@@ -25,6 +25,8 @@ function line({ still, since }: Pen) {
   const s = since('laptop')
   return s === Infinity ? 0 : still || s > 300 ? 17 : s > 180 ? 11 : 5
 }
+/** What stands on the two shelves until the small game takes it. */
+const SHELVES = ['grey0', 'grey1', 'grey2', 'grey3', 'grey4', 'pot-red', 'pot-orange', 'pot-yellow', 'pot-green', 'pot-blue']
 /** The robot, in either direction, with what its beams add to the wall behind it. */
 function robot({ t, drawer, now, answer, thing, add }: Pen) {
   const { x, y, right, card } = flight(drawer, now)
@@ -40,7 +42,8 @@ export const look: Look = {
   sprites: { src: sprites, at },
   leads,
   draw(pen) {
-    const { t, still, lit, on, blue, drawer, now, since, answer, put, thing, rim } = pen
+    const { t, still, lit, on, blue, drawer, now, since, answer, put, thing, rim, home } = pen
+    for (const n of SHELVES) if (home(n)) put(n)
     if (lit === 'boxes') { rim('boxes', 'boxes'); rim('boxes', 'parcel'); put('boxes') }
     put('parcel', 0, answer('boxes') < 180 ? -1 : 0)
     for (const id of ['printer', 'laptop', 'rack', 'lamp', 'pylon']) if (lit === id) thing(id, id)

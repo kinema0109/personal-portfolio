@@ -3,6 +3,7 @@ import { build, buildDay } from './build'
 import { inRow, type Size } from './camera.ts'
 import { place, PLACES, STOREY } from './layout.ts'
 import type { Entry } from './robot.ts'
+import type { Rect } from './game/beside.ts'
 
 /** Where the lines of the boxes meet their machines, and where the box wants its middle, in the workshop's units. */
 const LOWER = [{ x: 90, y: 210, mid: 74 }, { x: 350, y: 202, mid: 334 }, { x: 398, y: 216, mid: 411 }]
@@ -23,14 +24,15 @@ export function Numbers({ last, rooms, fps, boxes }: { last: Entry | undefined; 
   )
 }
 
-/** Once a frame: every box on screen, none over another, each with its line; `edge` is the last CSS px above the robot's panel, `robot` the robot's middle and top in world units. */
+/** Once a frame: every box on screen, none over another, each with its line; `edge` is the last CSS px above the robot's panel, `robot` the robot's middle and top in world units. Returns where they are. */
 export function placeNumbers(el: HTMLElement, view: { x: number; y: number }, { width, scale }: Size, edge: number, robot: { x: number; y: number }, counted: boolean) {
   const all = [...el.children] as HTMLElement[]
   // Read everything first: writing in between would lay the page out again for each box.
-  const sizes = all.map((b) => [b.offsetWidth, b.offsetHeight])
+  const sizes = all.map((b) => [b.offsetWidth, b.offsetHeight]), placed: Rect[] = []
   const show = (i: number, at: { x: number; y: number } | null, line = 0, from = 0, to = 0) => {
     all[i].style.visibility = at ? 'visible' : 'hidden'
     if (!at) return
+    placed.push({ ...at, w: sizes[i][0], h: sizes[i][1] })
     all[i].style.transform = `translate(${Math.round(at.x)}px, ${Math.round(at.y)}px)`
     ;(all[i].firstElementChild as HTMLElement).style.transform = `translate(${Math.round(line - at.x) - 1}px, ${Math.round(from - at.y)}px) scaleY(${Math.max(0, Math.round(to - from))})`
   }
@@ -47,4 +49,5 @@ export function placeNumbers(el: HTMLElement, view: { x: number; y: number }, { 
     // The robot's panel takes their place.
     show(i + 1, left !== null && up > 0 && at + sizes[i + 1][1] + 8 <= edge && (i < 2 || counted) ? { x: left, y: at } : null, sx(room + m.x), up, at)
   })
+  return placed
 }

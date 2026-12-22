@@ -9,7 +9,14 @@ import { Paper } from './Paper'
 import { ask, leave, newTalk, tick, type Entry, type Result } from './robot.ts'
 import { RobotPanel } from './RobotPanel'
 import { flight, HOME } from './rooms/workshop/flight.ts'
-import { climb, goUse, nearest, newWorld, rowOf, spot, SPOTS, START, step, walkTo, type World } from './world.ts'
+import { extras, loadGame, type GameArt } from './game/draw'
+import { oddsNow, stepGame, type Game } from './game/game.ts'
+import { openGame, write } from './game/keep.ts'
+import { Odds, placeOdds } from './game/Odds'
+import type { Rect } from './game/beside.ts'
+import { SPARKLE } from './game/places.ts'
+import colours from './art/colours.json'
+import { climb, goUse, moving, nearest, newWorld, rowOf, spot, START, step, thing, things as all, walkTo, type Spot, type World } from './world.ts'
 
 /** The smallest finger target, in CSS px. */
 const TOUCH = 44
@@ -17,6 +24,11 @@ const TOUCH = 44
 const WIPE = 500
 
 const measure = (whole: boolean) => fit(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, whole)
+/** A button is as large as its thing, but never smaller than a finger, round its middle. */
+const target = ([x, y, w, h]: Spot['box'], s: number) => {
+  const width = Math.max(TOUCH, w * s), height = Math.max(TOUCH, h * s)
+  return { left: (x + w / 2) * s - width / 2, top: (y + h / 2) * s - height / 2, width, height }
+}
 const dropFocus = () => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur() }
 
 export function House() {
@@ -30,6 +42,12 @@ export function House() {
   const panel = useRef<HTMLElement>(null)
   const world = useRef<World>(newWorld())
   const talk = useRef(newTalk())
+  /** The small game, from when its picture is there. */
+  const play = useRef<{ game: Game; art: GameArt } | null>(null)
+  const odds = useRef<HTMLDivElement>(null)
+  const [chance, setChance] = useState<ReturnType<typeof oddsNow>>(null)
+  /** Sparkle as a thing to use. The double moves; the frame loop takes the button along. */
+  const [guest, setGuest] = useState<Spot | null>(null)
   const held = useRef<(-1 | 1)[]>([])
   /** The finger that is down, and from when on he follows it: a quick tap means the place it hit, even if the camera cuts away under it. */
   const drag = useRef<{ x: number; y: number; from: number } | null>(null)
@@ -61,6 +79,8 @@ export function House() {
 
   // The title is the house's own; the site's language provider puts the site's there first.
   useEffect(() => { void loadArt().then((a) => { document.title = 'A house to walk around (trial)'; setArt(a) }) }, [])
+  // The game's picture comes after the first picture of the house. Without it there is no game, and nothing else is missing.
+  useEffect(() => { if (art) void loadGame(colours.glow).then((a) => { play.current = { art: a, game: openGame(world.current.now) } }, console.error) }, [art])
   useEffect(() => {
     const onSize = () => setSize(measure(whole))
     onSize()
@@ -119,11 +139,13 @@ export function House() {
 
   /** Label and speech lie over the picture, whole on the screen. */
   const placeLabel = (view: { x: number; y: number }, s: Size) => {
-    const el = tag.current, id = shown.current.lit
-    if (!el || !id) return
-    const [x, y, w] = spot(id).box
+    const el = tag.current, id = shown.current.lit, s0 = id && thing(world.current, id)
+    if (!el || !s0) return []
+    const [x, y, w] = s0.box
     const left = Math.max(8, Math.min(s.width - el.offsetWidth - 8, (x + w / 2 - view.x) * s.scale - el.offsetWidth / 2))
-    el.style.transform = `translate(${Math.round(left)}px, ${Math.round(Math.max(62, (y - view.y) * s.scale - 8 - el.offsetHeight))}px)`
+    const up = Math.max(62, (y - view.y) * s.scale - 8 - el.offsetHeight)
+    el.style.transform = `translate(${Math.round(left)}px, ${Math.round(up)}px)`
+    return [{ x: left, y: up, w: el.offsetWidth, h: el.offsetHeight }]
   }
   // Another label is another width, and must not wait for the next frame in the old one's place.
   useLayoutEffect(() => { if (cam.current) placeLabel({ x: Math.round(cam.current.x), y: Math.round(cam.current.y) }, size) })
@@ -166,7 +188,7 @@ export function House() {
 
       // The camera leads him a little and settles without overshoot.
       let want = {
-        x: aimX(look.current?.x ?? w.x + (calm || size.whole || w.mode !== 'walk' || w.lane === 'stairs' ? 0 : w.face * 18), size, calm && !look.current),
+        x: aimX(look.current?.x ?? w.x + (calm || size.whole || !moving(w) || w.lane === 'stairs' ? 0 : w.face * 18), size, calm && !look.current),
         y: aimY(look.current?.row ?? rowOf(w), size, calm),
       }
       const edge = open && panel.current ? panel.current.offsetTop : size.height
@@ -176,28 +198,46 @@ export function House() {
       const ease = (a: number, z: number) => (calm || Math.abs(z - a) < 0.5 ? z : a + (z - a) * (1 - Math.exp(-ms / 190)))
       cam.current = { x: ease(from.x, want.x), y: ease(from.y, want.y) }
       const view: View = { x: Math.round(cam.current.x), y: Math.round(cam.current.y), w: size.w, h: size.h, k: size.k }
-      const scene: Scene = { world: w, drawer: talk.current.drawer, lit: rim, still: calm, tap: tap.current }
+      const p = play.current
+      if (p && !reading) {
+        const { notes } = p.game
+        stepGame(p.game, w, view, open)
+        if (p.game.notes !== notes) write(p.game)
+      }
+      const scene: Scene = { world: w, drawer: talk.current.drawer, lit: rim, still: calm, tap: tap.current, game: p && extras(p.game, w, p.art) }
       if (!w.xray || time < wipe) draw(g, art, view, scene)
+      let taken: Rect[] = []
       if (w.xray || time < wipe) {
         draw(b, art, view, scene, true)
         const { x, y } = flight(talk.current.drawer, w.now), room = place('workshop').x
-        if (numbers.current) placeNumbers(numbers.current, view, size, edge, { x: room + 365 + x - HOME.x, y: STOREY + y - 1 }, c.done)
+        if (numbers.current) taken = placeNumbers(numbers.current, view, size, edge, { x: room + 365 + x - HOME.x, y: STOREY + y - 1 }, c.done)
       }
 
       const layer = things.current
       if (layer) layer.style.transform = `translate(${-view.x * size.scale}px, ${-view.y * size.scale}px)`
-      placeLabel(view, size)
+      taken.push(...placeLabel(view, size))
+      const her = layer?.querySelector<HTMLElement>(`[data-thing=${SPARKLE}]`)
+      if (her && w.guest) for (const [k, v] of Object.entries(target(w.guest.box, size.scale))) her.style.setProperty(k, `${v}px`)
+      // She is off, and her button goes: the focus stays among the things.
+      if (her && !w.guest && document.activeElement === her) layer!.focus({ preventScroll: true })
       const say = bubble.current
       if (say && w.say) {
-        const { box: [x, , bw], sayAt: y = 0 } = spot(w.say.who)
-        const px = (x + bw / 2 - view.x) * size.scale - say.offsetWidth / 2
-        say.style.left = `${Math.max(8, Math.min(size.width - say.offsetWidth - 8, px))}px`
-        say.style.top = `${Math.max(56, (y - view.y) * size.scale - say.offsetHeight - 10)}px`
+        const [x, y] = w.say.over
+        const px = (x - view.x) * size.scale - say.offsetWidth / 2
+        const left = Math.max(8, Math.min(size.width - say.offsetWidth - 8, px)), up = Math.max(56, (y - view.y) * size.scale - say.offsetHeight - 10)
+        taken.push({ x: left, y: up, w: say.offsetWidth, h: say.offsetHeight })
+        say.style.left = `${left}px`
+        say.style.top = `${up}px`
       }
+      // Clear of everything else that is written.
+      if (odds.current && (w.xray || time < wipe)) placeOdds(odds.current, view, size, edge, taken)
 
       // React only hears of changes, not of frames. Before his first step nothing is lit: that is the approved picture.
       setNear(w.mode === 'use' || w.lane === 'stairs' || w.walked === 0 ? null : nearest(w))
       setLine(w.say)
+      setGuest((g) => (g && w.guest && g.label === w.guest.label ? g : w.guest))
+      if (!w.guest) setPointed((q) => (q === SPARKLE ? null : q))
+      setChance(p && oddsNow(p.game))
       setXray(w.xray)
       setLog(talk.current.log)
       if (w.walked > 40) setMoved(true)
@@ -275,41 +315,36 @@ export function House() {
   const press = (e: MouseEvent, what: () => void) => { if (e.detail > 0) dropFocus(); what() }
 
   // For scripts/verify-house.mjs: read where he is, never written to by the page.
-  useEffect(() => { Object.assign(window, { __house: { world: world.current, spot, talk: talk.current, cam: () => cam.current, row: () => rowOf(world.current), scale: size.scale, whole: size.whole, map: size.map } }) }, [size])
+  useEffect(() => { Object.assign(window, { __house: { world: world.current, spot, talk: talk.current, game: () => play.current?.game, cam: () => cam.current, row: () => rowOf(world.current), scale: size.scale, whole: size.whole, map: size.map } }) }, [size])
 
-  const label = lit ? spot(lit) : null
+  const label = lit === SPARKLE ? guest : lit ? spot(lit) : null
   const css: CSSProperties = { width: size.w * size.scale, height: size.h * size.scale, imageRendering: size.k > 1 || size.scale * (window.devicePixelRatio || 1) < 1 ? 'auto' : undefined }
   return (
     <>
       <div
         className="house" data-near={near ?? undefined} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
-        onFocus={(e) => setElsewhere(!e.target.matches('.house-thing') && e.target.matches(':focus-visible'))} onBlur={() => setElsewhere(false)}
+        onFocus={(e) => setElsewhere(!e.target.matches('.house-thing, .house-things') && e.target.matches(':focus-visible'))} onBlur={() => setElsewhere(false)}
       >
         <h1 className="visually-hidden">A house to walk around: two floors, a garden and a flight of stairs</h1>
         <canvas ref={canvas} width={size.w * size.k} height={size.h * size.k} style={css} aria-hidden="true" />
         <div className={`house-xray${xray ? ' is-on' : ''}`}>
           <canvas ref={blueprint} width={size.w * size.k} height={size.h * size.k} style={css} aria-hidden="true" />
           {!size.map && art && <Numbers last={log.at(-1)} rooms={art.loaded} fps={fps} boxes={numbers} />}
+          {!size.map && <Odds odds={chance} boxes={odds} />}
         </div>
-        <div className="house-things" ref={things}>
-          {!size.map && SPOTS.map(({ id, label: name, box, room, lane }) => {
-            const [x, y, w, h] = box
-            const s = size.scale
-            // Small things keep a finger-sized target round their middle.
-            const width = Math.max(TOUCH, w * s)
-            const height = Math.max(TOUCH, h * s)
-            const style: CSSProperties = { left: (x + w / 2) * s - width / 2, top: (y + h / 2) * s - height / 2, width, height }
+        <div className="house-things" ref={things} tabIndex={-1}>
+          {!size.map && all({ guest }).map(({ id, label: name, heard, box, room, lane }) => {
             return (
               <button
-                key={id} type="button" className="house-thing" style={style} data-thing={id}
-                aria-label={`${name}, ${place(room).name}`}
+                key={id} type="button" className="house-thing" style={target(box, size.scale)} data-thing={id}
+                aria-label={`${name}${heard ? ` ${heard}` : ''}, ${place(room).name}`}
                 // Only a mouse that really moves: the picture also moves under one that rests.
                 onPointerMove={(e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) setPointed(id) }}
                 onPointerDown={() => setPointed(id)}
                 onPointerUp={(e) => e.pointerType !== 'mouse' && setPointed(null)}
                 onPointerCancel={() => setPointed(null)}
                 onPointerLeave={() => setPointed((p) => (p === id ? null : p))}
-                onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) { look.current = { x: x + w / 2, row: top(lane) + FLOOR }; setPointed(id) } }}
+                onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) { const [x, , w] = thing(world.current, id)?.box ?? box; look.current = { x: x + w / 2, row: top(lane) + FLOOR }; setPointed(id) } }}
                 onBlur={() => setPointed((p) => (p === id ? null : p))}
                 onClick={(e) => use(id, e)}
               />

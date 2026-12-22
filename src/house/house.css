@@ -9,7 +9,8 @@
 .house-numbers b { display: block; font-weight: 400; color: #f2b544; }
 .house-numbers b.is-inline { display: inline; }
 .house-numbers i { position: absolute; left: -2px; top: -2px; width: 2px; height: 1px; background: #3fa7ff; transform-origin: 0 0; }
-.house-things { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.house-odds p { position: absolute; left: 0; top: 0; visibility: hidden; margin: 0; padding: 4px 8px 5px; width: max-content; font-family: 'VT323', var(--font-label); font-size: 1.25rem; line-height: 1.1; color: #f2b544; background: #0a0f1f; border: 2px solid #f2b544; }
+.house-things { outline: none; position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .house-thing { position: absolute; padding: 0; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
 /* The thing outlines itself on the canvas; keyboard focus keeps a ring as well. */
 .house-thing:focus-visible { outline: 2px solid var(--sk-accent, #f2b544); outline-offset: 2px; }

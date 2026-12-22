@@ -60,14 +60,15 @@ def board(q):
     r(x + 19, y + 7, x + 20, y + 13, 'greyL'); r(x + 20, y + 7, x + 20, y + 8, 'woodM'); r(x + 19, y + 14, x + 20, y + 25, 'brass'); r(x + 20, y + 14, x + 20, y + 25, 'brassD')
     r(x + 27, y + 7, x + 28, y + 19, 'grey'); r(x + 27, y + 7, x + 27, y + 19, 'greyL'); r(x + 27, y + 20, x + 28, y + 26, 'rug')
     q.art(x + 36, y + 8, ['..yyyyyy..', '.yyyyyyyo.', 'yyyo..yyoo', 'yyo....yoo', 'yy......oo', 'yy......oo', 'yyo....yoo', 'yyyy..yyoo', '.yyyyyyoo.', '..ooooooo.'], {'y': 'yellow', 'o': 'brassD'})
-def shelves(q):
-    """grey figures waiting for paint; pots of paint"""
+GREYS = {f'grey{i}': lambda q, i=i, x=x: q.art(x, 97, minis2.GREY[(0, 1, 2, 0, 1)[i]], GREY) for i, x in enumerate((139, 155, 171, 187, 203))}
+POTS = {f'pot-{c}': lambda q, x=x, c=c: pot(q, x, 78, c) for x, c in ((386, 'red'), (397, 'orange'), (408, 'yellow'), (419, 'green'), (430, 'blue'))}
+def shelves(q, full=True):
+    """`full`: with the grey figures waiting for paint and the pots of paint; the small game takes them away"""
     r = q.r; q.z = FIX
     for y, x0, x1 in ((112, 134, 219), (86, 382, 442)):
         r(x0, y, x1, y + 1, 'woodL'); r(x0, y + 2, x1, y + 3, 'woodD')
         for x in (x0 + 6, x1 - 8): r(x, y + 4, x + 2, y + 9, 'woodD')
-    for i, x in enumerate((139, 155, 171, 187, 203)): q.art(x, 97, minis2.GREY[(0, 1, 2, 0, 1)[i]], GREY)
-    for x, c in ((386, 'red'), (397, 'orange'), (408, 'yellow'), (419, 'green'), (430, 'blue')): pot(q, x, 78, c)
+    for part in [*GREYS.values(), *POTS.values()] if full else (): part(q)
 
 # ---- bench with rack, lamp, laptop
 LEADS = [([(390, 213), (386, 213), (386, 208), (115, 208), (115, 177), (112, 177)], 6), ([(356, 208), (356, 200)], 0), ([(388, 211), (388, 166), (381, 166)], 9), ([(406, 213), (411, 213), (411, 208)], 2)]
@@ -149,14 +150,14 @@ def cabinet(q, open_=None, half=False):
 SHADES = [(12, 20, 467, 25), (151, 84, 200, 86), (135, 116, 218, 118), (383, 90, 441, 92), (12, 188, 15, 199), (16, 172, 19, 183), (13, 159, 16, 167), (13, 201, 58, 209), (61, 176, 67, 199), (64, 201, 113, 211),
           (465, 152, 466, 199), (408, 209, 467, 214), (242, 178, 384, 199), (240, 201, 390, 215)]
 @lru_cache(None)
-def _room(on, drawer, half, parcel):
+def _room(on, drawer, half, parcel, full=False):
     q = Pic(W); frame(q, AT); window(q); rug(q); boxes(q, parcel)
-    for part in (printer, board, shelves, bench): part(q)
+    for part in (printer, board, lambda q: shelves(q, full), bench): part(q)
     cabinet(q, drawer, half); posts(q)
     compose(q, [LAMP] if on else [], shade=mask(W, *SHADES), dark=mask(W, (240, 173, 386, 299)) & ~mask(W, (374, 197, 377, 201)), tops=[(240, 386, 161, 172, 40, [(276, 165), (285, 165)])], bodies=[(218, 34, 21, 9)] if on else [], moon=(38, 214), glow=(PYLON[0] + 7, PYLON[1] + 10), dark_room=not on)
     on_bench(q, on); pylon(q, *PYLON); return q
 def back(on=True, drawer=None, half=False, parcel=False):
-    """everything that does not move. `on`: the desk lamp. The drawers and the top parcel move: they are sprites, cut out of the room with them in it"""
+    """everything that does not move. `on`: the desk lamp. The drawers, the top parcel and what stands on the shelves move: they are sprites, cut out of the room with them in it"""
     q = _room(on, drawer, half, parcel); o = Pic(W); o.take(q.im.copy()); o.pl, o.hm, o.z, o.dim = q.pl, q.hm, q.z, q.dim; return o
 def seer(q, on=True, **pose): put(q, figure(seer_pose(**pose), SEER_PAL, *SEER, LAMP if on else None, 2, dark_room=q.dim), *SEER)
 SHINE = 'wbBs'                                       # the robot's eye
@@ -182,7 +183,7 @@ def to_come(q):
 def in_colour(q, part): q.hot = True; part(q); q.hot = False
 # What moves, in the order of drawing, for export.py: one thing in one pose each. `head`, `seer`, `parcel`, `drawer1` and `robot` are the approved picture.
 # `boxes`, `printer`, `lamp`, `laptop`, `rack`, `cabinet`, `pylon` stand still and are here for the rim round them. x...: what keeps its colour in the X-ray.
-MOVES = {'boxes': lambda q, on: stamp(q, _room(on, None, False, False), lambda k: boxes(k, False)), 'parcel': lambda q, on: cut(q, _room(on, None, False, True), _room(on, None, False, False)),
+MOVES = {**{n: lambda q, on, p=p: stamp(q, _room(on, None, False, False, True), p) for n, p in {**GREYS, **POTS}.items()}, 'boxes': lambda q, on: stamp(q, _room(on, None, False, False), lambda k: boxes(k, False)), 'parcel': lambda q, on: cut(q, _room(on, None, False, True), _room(on, None, False, False)),
          **{n: lambda q, on, p=p: stamp(q, _room(on, None, False, False), p) for n, p in dict(printer=printer, laptop=laptop, rack=rack, cabinet=cabinet).items()}, 'pylon': lambda q, on: pylon(q, *PYLON),
          **{f'drawer{i}{"half" if h else ""}': lambda q, on, i=i, h=h: cut(q, _room(on, i, h, False), _room(on, None, False, False)) for i in range(6) for h in (False, True)},
          **{f'line{n}': lambda q, on, n=n: next_line(q, n) for n in (5, 11, 17)}, 'head': lambda q, on: head(q), **{f'drive{i}': lambda q, on, i=i: drive_dark(q, i) for i in range(5)}, 'seerFeet': lambda q, on: contact(q, 196, 213, 48), 'lamp': desk_lamp,
@@ -194,7 +195,7 @@ MOVES = {'boxes': lambda q, on: stamp(q, _room(on, None, False, False), lambda k
 def picture(on=True):
     """the approved picture: the room, the Seer, Tho and the worker"""
     q = back(on); packets(q, LEADS)
-    for n in ('parcel', 'drawer1', 'head', 'seerFeet', 'seer'): MOVES[n](q, on)
+    for n in (*GREYS, *POTS, 'parcel', 'drawer1', 'head', 'seerFeet', 'seer'): MOVES[n](q, on)
     contact(q, 129, 229, 24); put(q, figure(THO, THO_PAL, 127, 158, dark_room=q.dim), 127, 158)
     glow = Pic(W); MOVES['glow'](glow, on); q.take(Image.fromarray(np.minimum(255, np.asarray(q.im).astype(int) + np.asarray(glow.im)).astype(np.uint8))); MOVES['robotCard'](q, on); return q.im
 if __name__ == '__main__':

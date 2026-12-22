@@ -9,7 +9,7 @@ import tho from './art/tho.json'
 import { climbed, FLOOR, HEIGHT, place, PLACES, rise, STAIRS, STOREY, top, WORLD, type Place, type RoomId } from './layout.ts'
 import type { Drawer } from './robot.ts'
 import { LOOKS } from './rooms/looks'
-import { climbPose, cone, HIP, isOn, lean, lightOn, rowOf, treads, walkPose, type Lamp, type World } from './world.ts'
+import { climbPose, cone, frameOf, HIP, isOn, lean, lightOn, moving, rowOf, runPose, treads, walkPose, type Lamp, type World } from './world.ts'
 
 /**
  * Draws the house on a canvas of one pixel per scene unit; CSS enlarges it in whole device pixels, so nothing in it can
@@ -50,6 +50,8 @@ export interface Pen {
   /** Ms since a thing was last used, Infinity if it never was; `answer` is the same for movements, so never with reduced motion. */
   since(id: string): number
   answer(id: string): number
+  /** Whether a sprite is in its place; the small game takes some away. */
+  home(sprite: string): boolean
   put(sprite: string, dx?: number, dy?: number): void
   /** Adds the sprite's colours to what is there already: light. */
   add(sprite: string, dx?: number, dy?: number): void
@@ -59,7 +61,19 @@ export interface Pen {
   thing(id: string, sprite: string, dx?: number, dy?: number): void
 }
 
-type Picture = HTMLImageElement | HTMLCanvasElement
+/** What the small game adds to the picture, see game/draw.ts. */
+export interface Extras {
+  /** Whether a room's sprite stands in its place, so that the room draws it. */
+  home(sprite: string): boolean
+  /** A second Thọ. */
+  twin: World | null
+  /** Something of it is on the stairs or upstairs, behind the rails. */
+  up: boolean
+  /** Draws these layers; `up`: only what is behind the rails, or only what is not. `dark`: the rooms without their lamp. */
+  draw(g: CanvasRenderingContext2D, layers: readonly string[], up: boolean | null, how: { blue: boolean; lit: string | null; dark: readonly { x: number; y: number; w: number; h: number }[] }): void
+}
+
+export type Picture = HTMLImageElement | HTMLCanvasElement
 interface Loaded {
   piece: Picture; light?: Picture; atlas?: Picture; halo?: Picture
   /** The rows under his soles a step darker, with the lamp off and on. */
@@ -88,14 +102,14 @@ const ROOF = 100
 /** Packets on a lead: one every so many units, this long, this many units a second. */
 const PACKET = { every: 44, length: 4, speed: 26 }
 
-const load = async (src: string) => { const i = new Image(); i.src = src; await i.decode(); return i }
+export const load = async (src: string) => { const i = new Image(); i.src = src; await i.decode(); return i }
 function sheet(w: number, h: number) {
   const c = document.createElement('canvas')
   c.width = w; c.height = h
   return [c, c.getContext('2d', { willReadFrequently: true })!] as const
 }
 /** An atlas as flat silhouettes: for the rim round what is pointed at. */
-function flat(img: Picture, colour: string) {
+export function flat(img: Picture, colour: string) {
   const [c, g] = sheet(img.width, img.height)
   g.drawImage(img, 0, 0)
   g.globalCompositeOperation = 'source-in'
@@ -117,7 +131,7 @@ function darker(w: number, h: number, paint: (g: CanvasRenderingContext2D) => vo
 const BLUES = colours.xblue.map((h) => parseInt(h.slice(1), 16))
 const blueOf = (r: number, g: number, b: number) => { const l = r * 0.299 + g * 0.587 + b * 0.114; let n = 0; while (n < colours.xsteps.length && l > colours.xsteps[n]) n++; return BLUES[n] }
 const blueHex = (h: string) => { const v = parseInt(h.slice(1), 16); return `#${blueOf(v >> 16, (v >> 8) & 255, v & 255).toString(16).padStart(6, '0')}` }
-function blueprint(img: Picture) {
+export function blueprint(img: Picture) {
   const [c, g] = sheet(img.width, img.height)
   g.drawImage(img, 0, 0)
   const d = g.getImageData(0, 0, c.width, c.height), p = d.data
@@ -211,7 +225,7 @@ export async function loadArt(): Promise<Art> {
 
 /** The part of the world that is shown, in units, and how many canvas pixels a unit gets. */
 export interface View { x: number; y: number; w: number; h: number; k: number }
-export interface Scene { world: World; drawer: Drawer; lit: string | null; still: boolean; tap: { x: number; y: number; at: number } | null }
+export interface Scene { world: World; drawer: Drawer; lit: string | null; still: boolean; tap: { x: number; y: number; at: number } | null; game: Extras | null }
 
 /** Rows of a room's picture: the ground floor's go on below the storey, with the stone base and the lawn. */
 const rows = (p: Place) => (p.lane === 'upper' ? STOREY : HEIGHT - STOREY)
@@ -239,7 +253,7 @@ function drawContact(g: CanvasRenderingContext2D, art: Set, w: World, x: number)
   const { x: hall } = place('hall')
   const on = treads(x, w.face)
   // Resting on the way up, he has the other shoe on the next tread.
-  if (w.mode === 'stand' && w.face === -1) on.push(on[0] + 1)
+  if (!moving(w) && w.face === -1) on.push(on[0] + 1)
   for (const n of on) {
     const a = STAIRS.start - STAIRS.tread * n - 4, y = STOREY + FLOOR - rise(n)
     g.drawImage(art.steps, a - hall, y, STAIRS.tread, 2, a, y, STAIRS.tread, 2)
@@ -249,7 +263,7 @@ function drawContact(g: CanvasRenderingContext2D, art: Set, w: World, x: number)
 function drawTho(g: CanvasRenderingContext2D, art: Set, w: World, still: boolean) {
   const x = Math.round(w.x)
   const y = Math.round(rowOf({ ...w, x }))
-  const rung = w.lane === 'stairs' ? climbPose(x, w.face, w.mode === 'stand') : null
+  const rung = w.lane === 'stairs' ? climbPose(x, w.face, !moving(w)) : null
   drawContact(g, art, w, x)
   const idle = (w.now - w.since) % 3900
   const breath = !still && Math.floor(idle / 950) % 2 === 1
@@ -259,21 +273,20 @@ function drawTho(g: CanvasRenderingContext2D, art: Set, w: World, still: boolean
     g.save()
     g.translate(x, y - SOLE)
     if (w.face === -1) { g.translate(1, 0); g.scale(-1, 1) }
-    if (rung === null && w.mode === 'walk') {
-      // One drawn frame lasts five units of floor. Leaning its legs by up to two keeps the planted shoe where it is.
-      const { past } = walkPose(w.walked)
+    if (rung === null && moving(w)) {
+      // One drawn frame lasts five units of floor, nine at a run. Leaning its legs meanwhile keeps the planted shoe where it is.
+      const { past } = (w.mode === 'run' ? runPose : walkPose)(w.walked)
       part(0, HIP, 0, 0)
       for (let row = HIP; row < SOLE; row++) part(row, 1, lean(row, past), row)
     } else {
       part(0, h, 0, 0)
       // Standing on a tread he breathes as on the floor: everything above the belt lifts by one.
-      if (rung !== null && w.mode === 'stand' && breath) part(0, 38, 0, -1)
+      if (rung !== null && !moving(w) && breath) part(0, 38, 0, -1)
     }
     g.restore()
   }
   if (rung !== null) { paint(art.climb, (rung % CLIMB.across) * CELL, Math.floor(rung / CLIMB.across) * CLIMB.h, CLIMB.h); return }
-  const name = w.mode === 'walk' ? `walk${walkPose(w.walked).frame}` : w.mode === 'use' ? 'reach' : still ? 'idle0' : idle > 3780 ? 'idle2' : breath ? 'idle1' : 'idle0'
-  const [ax] = (tho as Cells)[name]
+  const [ax] = (tho as Cells)[frameOf(w, still)]
   paint(art.tho, ax, 0, SOLE)
   // shortcut: on the stairs he takes no lamp light and no darkness, to be added when the hall or the landing gets a lamp.
   for (const p of PLACES) {
@@ -339,6 +352,7 @@ export function draw(g: CanvasRenderingContext2D, all: Art, v: View, s: Scene, b
     const since = (id: string) => (w.reacted[id] === undefined ? Infinity : w.now - w.reacted[id])
     return {
       t, now: w.now, still, blue: blue && !own, lit: s.lit, drawer: s.drawer, on: (id) => isOn(w, id), since, answer: (id) => (still ? Infinity : since(id)), put, rim,
+      home: (n) => s.game?.home(n) ?? true,
       add: (n, dx = 0, dy = 0) => { g.globalCompositeOperation = 'lighter'; put(n, dx, dy); g.globalCompositeOperation = 'source-over' },
       thing: (id, n, dx = 0, dy = 0) => { rim(id, n, dx, dy); put(n, dx, dy) },
     }
@@ -348,6 +362,9 @@ export function draw(g: CanvasRenderingContext2D, all: Art, v: View, s: Scene, b
     if (!blue) packets(p, false)
     if (LOOKS[p.id].draw) LOOKS[p.id].draw!(pen(p, room, false))
   })
+  const how = { blue, lit: s.lit, dark: PLACES.filter((p) => LOOKS[p.id].light && !lampOn(w, p)).map((p) => ({ x: p.x, y: top(p.lane), w: p.w, h: rows(p) })) }
+  const extra = (layers: readonly string[], up: boolean | null = null) => s.game?.draw(g, layers, up, how)
+  extra(['wall'])
   const hall = place('hall')
   g.drawImage(art.stairs, hall.x, 0)
   g.drawImage(art.rails, hall.x, 0)
@@ -359,9 +376,16 @@ export function draw(g: CanvasRenderingContext2D, all: Art, v: View, s: Scene, b
     for (const d of [-1, 1]) g.fillRect(s.tap.x + d * (3 + k * 2) - 1, s.tap.y, 3, 1)
   }
 
-  drawTho(g, art, w, still)
-  // On the stairs and upstairs he is behind the rails; in the hall he walks past in front of them.
-  if (w.lane !== 'ground') g.drawImage(art.rails, hall.x, 0)
+  // On the stairs and upstairs he is behind the rails; in the hall he walks past in front of them. So is everything of the game.
+  const behind = w.lane !== 'ground'
+  extra(['marks', 'row'], true)
+  if (behind) drawTho(g, art, w, still)
+  if (s.game?.twin) drawTho(g, art, s.game.twin, still)
+  extra(['she'], true)
+  if (behind || s.game?.up) g.drawImage(art.rails, hall.x, 0)
+  extra(['marks', 'row'], false)
+  if (!behind) drawTho(g, art, w, still)
+  extra(['she'], false)
   if (!blue) return
   // Seen through furniture and people: the leads, and everything that is running.
   each((p, room) => {

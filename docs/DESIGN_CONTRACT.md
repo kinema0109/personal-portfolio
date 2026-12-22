@@ -174,3 +174,41 @@ spends its detail on the shoulders and the collar.
   - Like the Sunflower, it is a desktop and landscape feature.
 - **Suns** are drawn after everything else, in one place, so switching the phase never remounts them and replays their toss.
 - **Checks:** `scripts/verify-daylight.mjs` and `scripts/verify-sunshroom.mjs`. `verify-hover.mjs` pins day, so the Sun-shroom is in the same state on every run.
+
+## 2026-12-02 — Thọ redrawn: design E1
+
+The owner picked E1, drawn by Codex in `be961ac`. These are approved:
+
+- **Figure**: Thọ sits turned towards the visitor, with glasses, a terracotta overshirt and a light tee.
+  One hand rests on his thigh and the other is at the keyboard. No brand marks.
+- **Legs**: his thighs, knees and feet are drawn. This replaces the 2026-09-16 rule against legs.
+- **Chair**: the back is lower and the seat is wider, so his body shows.
+- **Portrait**: 24x32 units in a 76x100 px frame, so the art shows at 72x96 px. The face and mouth keep
+  their old coordinates.
+
+Locked references, the hover rim, breathing, typing and talking keep working as before.
+
+## 2026-12-22 — direction A: the same room, unslopped
+
+The owner chose direction A ("A thì unslop everything là đc rồi"). The room, Ember and every locked piece
+stay as they were; no art was added or redrawn.
+
+- **Opening line**: the MongoDB move first (5 clusters, up to 1.6 TB each, near-zero downtime), then the
+  MCP server. The role reads "Full-Stack & AI Engineer" everywhere; "Full-Stack Engineer" is only the job
+  title held at each company, as on the CV.
+- **First visit**: the PC, the album and the drawer carry their hover rim and their name on the opening
+  scene, until the next visit. The names must not cover a sword or a figure.
+- **Phones**: the room stands on the textbox, with no empty floor between them. The spare height is wall.
+  From 640px tall, that wall carries the name and role. Choices open between the desk and the textbox,
+  covering nothing on the desk. With no choices open the camera comes closer and fills the height with
+  the desk; the cabinet and its figures are then off screen, and come back with the choices or a panel.
+  This makes the phone room zoom when choices open. The owner turned that down on 2026-09-15
+  (`decision-room-makes-way`), so it needs their yes. Tablets and desktops still never move.
+- **Project menus** are 55rem wide, so each project keeps to one line and the album stays in reach.
+- **Quick view**: no boxes round the three figures, no stripe beside the projects, no capitals on its
+  labels. It stays cream.
+
+Locked items checked in the running room at 1440, 1024, 768, 390 and 320 px: crossed swords, tall sword,
+mounted sword, both figures and the album. Their art, place and size in the room are unchanged. On short
+phones and at 200% zoom an open menu still covers part of them, as before. This was CSS, copy and camera
+work done by Claude at the owner's request; no image model was used.

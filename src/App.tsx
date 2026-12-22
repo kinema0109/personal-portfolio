@@ -91,6 +91,7 @@ export default function App() {
   const dialogueRef = useRef<HTMLElement>(null)
   const docRef = useRef<HTMLElement>(null)
   const menuRef = useRef<HTMLElement>(null)
+  const nameRef = useRef<HTMLParagraphElement>(null)
   const linesRef = useRef<HTMLDivElement>(null)
 
   const here = current(nav)
@@ -104,7 +105,7 @@ export default function App() {
   // Text length changes with the language, so the free region is re-measured on a switch too. The power
   // is not a dependency: the HUD stays put when the pylon goes off, so the room holds still.
   const region = useFreeRegion(
-    { app: appRef, top: topRef, dialogue: dialogueRef, doc: docRef, menu: menuRef },
+    { app: appRef, top: topRef, dialogue: dialogueRef, doc: docRef, menu: menuRef, name: nameRef },
     [key, locale],
   )
 
@@ -218,12 +219,16 @@ export default function App() {
         region={region}
         panelOpen={hudPanel !== null}
         sparkle={!gallerySeen}
+        opening={here.kind === 'node' && here.id === 'intro'}
         onAdvance={hasNext ? () => act({ type: 'next' }) : null}
         power={power}
         onPower={togglePower}
       />
 
       <header className="topbar" ref={topRef}>
+        <h1 className="visually-hidden">
+          {site.name}, {content.text.role}
+        </h1>
         <button type="button" className="brand" onClick={() => act({ type: 'home' })}>
           {/* On a phone the bar also carries Quick view, Contact and the CV, so only the given name
               shows there; the full name is on the Quick view, the profile and the CV. */}
@@ -294,6 +299,13 @@ export default function App() {
 
       {here.kind === 'gallery' && <GalleryPanel onClose={() => act({ type: 'back' })} />}
       {here.kind === 'quick' && <QuickView onClose={() => act({ type: 'back' })} />}
+      {/* The phone's top bar has room for the given name only, so the wall over the room carries the rest. */}
+      {!hudPanel && (
+        <p ref={nameRef} className="wall-name" aria-hidden="true">
+          <b>{site.name}</b>
+          {content.text.role}
+        </p>
+      )}
       <div className={`hud${hudPanel ? ' has-panel' : ''}${hudPanel?.kind === 'case' ? ' has-case' : ''}`}>
         {/* Whatever is on top — a picker or a panel — owns the screen while it is up, so clicking
             anywhere off it closes it rather than falling through to the room behind. A picker is part
@@ -306,6 +318,8 @@ export default function App() {
           <button
             type="button"
             className="dismiss-backdrop"
+            // A pointer shortcut only: Esc and the visible Back do the same from the keyboard.
+            tabIndex={-1}
             aria-label={ui.back}
             onClick={() => act({ type: 'back' })}
           />

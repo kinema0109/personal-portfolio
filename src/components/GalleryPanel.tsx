@@ -55,7 +55,7 @@ export function GalleryPanel({ onClose }: { onClose: () => void }) {
     <dialog ref={dialogRef} className="album-viewer" aria-labelledby="album-title"
       onCancel={e => { e.preventDefault(); onClose() }}>
       <header className="album-header">
-        <div><p className="eyebrow">{labels.eyebrow}</p><h2 id="album-title">{labels.title}</h2></div>
+        <h2 id="album-title">{labels.title}</h2>
         <button type="button" className="btn album-close" onClick={onClose} autoFocus>{labels.close} <kbd>Esc</kbd></button>
       </header>
       {/* Picture only: no visible title or description (alt text stays for screen readers). */}
@@ -99,7 +99,7 @@ export function GalleryPanel({ onClose }: { onClose: () => void }) {
           <span className="album-number" aria-live="polite" aria-atomic="true">
             {String(index + 1).padStart(2, '0')} / {String(galleryItems.length).padStart(2, '0')}
           </span>
-          <span className="album-hint-text">{last ? labels.lastPage : labels.keyHint}</span>
+          <span className={`album-hint-text${last ? '' : ' album-hint-keys'}`}>{last ? labels.lastPage : labels.keyHint}</span>
         </span>
         <button type="button" className="btn album-next" onClick={() => last ? onClose() : setIndex(i => i + 1)}>
           {last ? labels.finish : labels.next} {last ? '✓' : '→'}

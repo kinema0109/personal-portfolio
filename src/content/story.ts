@@ -75,7 +75,7 @@ export function buildStory(
       steps: [tho(s.how[0], 'CV'), tho(s.how[1])],
       choices: [
         { label: c.migration, hint: 'CBPO · 1.6 TB', target: { kind: 'node', id: 'cbpo-migration' } },
-        { label: c.events, hint: 'TheAvoTree · ~2,000 orders/day', target: { kind: 'node', id: 'avotree' } },
+        { label: c.events, hint: 'TheAvoTree · about 2,000 orders a day', target: { kind: 'node', id: 'avotree' } },
         { label: c.roles, hint: 'CA2T · team of 5', target: { kind: 'node', id: 'how-roles' } },
       ],
     },

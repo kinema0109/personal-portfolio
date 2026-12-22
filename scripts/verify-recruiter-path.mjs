@@ -47,7 +47,7 @@ try {
   const before = await page.locator('.lines').innerText()
 
   await contact.click()
-  const panel = page.getByRole('dialog', { name: 'Get in touch' })
+  const panel = page.getByRole('dialog', { name: 'Contact' })
   await panel.waitFor()
   assert.equal(await contact.getAttribute('aria-expanded'), 'true')
   assert.equal(await panel.locator('a[href^="mailto:"]').count(), 1, 'the panel must offer the email')

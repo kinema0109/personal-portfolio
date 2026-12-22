@@ -588,8 +588,9 @@ p {
   grid-area: portrait;
   position: relative;
   display: none;
-  width: 72px;
-  height: 72px;
+  /* The 24x32 art at 3px per unit, plus the 2px border on each side. */
+  width: 76px;
+  height: 100px;
   border: 2px solid var(--cream-dim);
   box-shadow: 0 0 0 2px var(--night);
   background: var(--slate);
@@ -820,7 +821,8 @@ p {
 .case-sub { font: 4.2px var(--font-label); fill: var(--mist); }
 .case-edge-label { font: 4px var(--font-label); fill: var(--gold, #edc567); }
 .case-chips { margin-top: 4px; }
-.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* sans-serif: text nobody sees must not make the browser fetch a font. */
+.visually-hidden { font-family: sans-serif; position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 .meta {
   font-size: 0.78rem;
@@ -1405,12 +1407,10 @@ p {
 }
 .choice {
   min-height: 32px;
-  justify-content: center;
   padding: 4px 8px;
   background: rgb(19 28 46 / 0.95);
   border: 1px solid var(--cream-dim);
   color: var(--cream);
-  text-align: center;
 }
 /* Only the first choice is the highlighted default (each .choice is the only child of its li). */
 .choices > li:first-child .choice {
@@ -1422,7 +1422,7 @@ p {
   color: var(--night);
 }
 .choice-text {
-  align-items: center;
+  align-items: flex-start;
 }
 .choice-label {
   font-size: 0.78rem;
@@ -1575,8 +1575,7 @@ p {
   .lines-row { flex-direction: column; align-items: stretch; gap: 6px; }
   .btn-next { align-self: flex-end; min-height: 28px; }
   .lines { font-size: 0.84rem; line-height: 1.5; }
-  .choice { justify-content: flex-start; min-height: 36px; text-align: left; }
-  .choice-text { align-items: flex-start; }
+  .choice { min-height: 36px; }
   .choice-hint { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .controls { align-self: start; }
   .controls .btn { flex: none; min-height: 28px; padding-inline: 8px; }
@@ -1871,8 +1870,8 @@ p {
     border-width: 0.0625rem;
   }
   .portrait {
-    width: 4.5rem;
-    height: 4.5rem;
+    width: 4.75rem;
+    height: 6.25rem;
     border-width: 0.125rem;
     box-shadow: 0 0 0 0.125rem var(--night);
   }
@@ -1958,14 +1957,6 @@ p {
   box-shadow:
     inset 0 0 0 2px var(--cream-dim),
     4px 4px 0 rgb(5 8 15 / 0.55);
-}
-.contact-pop-title {
-  font-family: var(--font-label);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
 }
 .contact-pop-email {
   display: flex;
@@ -2147,8 +2138,6 @@ p {
 .quick-kpis li {
   display: grid;
   gap: 2px;
-  padding: 8px 10px;
-  border: 2px solid var(--ink);
 }
 .quick-kpis b {
   font-family: var(--font-label);
@@ -2168,11 +2157,7 @@ p {
 .quick-label {
   margin: 0;
   font-family: var(--font-label);
-  font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ochre);
 }
 .quick-projects,
 .quick-others,
@@ -2182,10 +2167,6 @@ p {
   padding: 0;
   display: grid;
   gap: 10px;
-}
-.quick-projects > li {
-  padding-left: 10px;
-  border-left: 3px solid var(--ochre);
 }
 .quick-outcome {
   font-weight: 600;
@@ -2249,4 +2230,187 @@ p {
   .brand-family {
     display: none;
   }
+}
+
+/* ── Readability and reach (unslop review, 2026-12-03) ───────────
+   Chrome only: nothing here draws over the room or its locked art. */
+
+.quick-label {
+  font-size: 0.95rem;
+  color: var(--red-dark);
+}
+/* Inline padding: a finger gets at least 24px of height and no line moves. */
+.quick-sheet :is(.quick-links, .quick-others) a {
+  padding-block: 4px;
+}
+/* A case diagram still dims what the current line is not about, but its names stay readable. */
+.case-block,
+.case-edge {
+  opacity: 0.7;
+}
+/* Touch screens have no Esc or arrow keys. */
+@media (hover: none) and (pointer: coarse) {
+  .album-close kbd,
+  .quick-close kbd,
+  .album-hint-keys {
+    display: none;
+  }
+  /* The bar's buttons look the same and catch a tap over the bar's full height. */
+  .nav-btn {
+    position: relative;
+  }
+  .nav-btn::after {
+    content: '';
+    position: absolute;
+    inset: -8px 0;
+  }
+}
+/* On the narrowest phones the bar tightens, so nothing leaves the screen. */
+@media (max-width: 359px) {
+  .topbar {
+    padding-inline: 6px;
+  }
+  .topnav {
+    gap: 4px;
+  }
+  .topbar .nav-btn {
+    padding-inline: 6px;
+  }
+  .doc .tab {
+    padding-inline: 4px;
+  }
+}
+/* Tabs wrap when the panel is too narrow for one row. */
+.doc .tabs {
+  flex-wrap: wrap;
+}
+/* A panel with more text below its edge fades there; the fade goes once its end is reached. Without
+   scroll timelines the panel looks as it did. */
+@supports (animation-timeline: scroll()) {
+  .doc::after {
+    content: '';
+    position: sticky;
+    display: block;
+    bottom: 0;
+    height: 36px;
+    margin-top: -36px;
+    pointer-events: none;
+    opacity: 0;
+    background: linear-gradient(transparent, rgb(12 10 20 / 0.95));
+    animation: more-below linear both;
+    animation-timeline: scroll(nearest block);
+  }
+}
+/* Not movement of its own: it follows the reader's scroll, so it stays under reduced motion. */
+@media (prefers-reduced-motion: reduce) {
+  .doc::after {
+    animation: more-below linear both !important;
+    animation-timeline: scroll(nearest block) !important;
+  }
+}
+@keyframes more-below {
+  0%, 90% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* ── First visit ─────────────────────────────────────────────────
+   What opens (PC, album, drawer) carries its rim and its name until the next visit. Static, so it is
+   the same under reduced motion. The names stay clear of the swords: on the screen, or below. */
+.hotspot.is-lit .hotspot-label {
+  opacity: 1;
+  bottom: auto;
+  top: calc(100% + 4px);
+  transform: translateX(-50%);
+}
+.hotspot-pc.is-lit .hotspot-label {
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+/* Small screens: the names are wider than what they name. The PC's ends at the screen's edge, before the
+   mounted sword, and the drawer's goes on the drawer, which stands right on the textbox. */
+@media (max-width: 899px), (max-height: 500px) {
+  .hotspot-album.is-lit .hotspot-label {
+    left: 0;
+    transform: none;
+  }
+  .hotspot-pc.is-lit .hotspot-label {
+    left: auto;
+    right: 0;
+    transform: translateY(-50%);
+  }
+  .hotspot-drawer.is-lit .hotspot-label {
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+}
+/* Narrow phones: the bar's buttons no longer cover the name. */
+@media (max-width: 379px) {
+  .topbar .nav-btn {
+    padding-inline: 7px;
+  }
+}
+@media (max-width: 359px) {
+  .topbar .nav-btn {
+    padding-inline: 5px;
+  }
+}
+
+/* ── Upright phones: the wall carries the name, and the room makes way for choices ──
+   Matches UPRIGHT_PHONE in useFreeRegion.ts. */
+.wall-name {
+  display: none;
+}
+@media (max-width: 599px) and (min-height: 640px) {
+  .wall-name {
+    display: block;
+    position: absolute;
+    top: calc(var(--topbar-h) + env(safe-area-inset-top, 0px) + 16px);
+    left: 16px;
+    z-index: 1;
+    margin: 0;
+    pointer-events: none;
+    color: var(--cream-dim);
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+  .wall-name b {
+    display: block;
+    color: var(--cream);
+    font-size: 1.5rem;
+    line-height: 1.1;
+  }
+  /* A long menu needs the name's height too. */
+  .app:has(.choices > li:nth-child(5)) .wall-name {
+    display: none;
+  }
+}
+@media (max-width: 599px) and (min-height: 640px) and (max-height: 839px), (max-width: 359px) and (min-height: 640px) {
+  .app:has(.choice-menu) .wall-name {
+    display: none;
+  }
+}
+/* Tall phones: the spare height goes to the text, the name and the choices. */
+@media (max-width: 599px) and (min-height: 760px) {
+  .wall-name {
+    font-size: 1.25rem;
+  }
+  .wall-name b {
+    font-size: 2.2rem;
+  }
+  .lines {
+    font-size: 1rem;
+  }
+  .hud:not(.has-panel) .choice-menu .choice {
+    min-height: 48px;
+  }
+}
+@media (max-width: 599px) and (min-height: 900px) {
+  .lines {
+    font-size: 1.1rem;
+  }
+}
+
+/* The project menus: wide enough for a project to keep to one line, so the menu stays low on the desk. */
+.choice-menu:has(.choices > li:nth-child(4)) {
+  width: min(100%, 55rem);
 }

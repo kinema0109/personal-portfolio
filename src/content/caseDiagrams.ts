@@ -79,7 +79,7 @@ export const CASES: Record<CaseId, CaseStudy> = {
       blocks: [
         { id: 'agent', icon: 'robot', label: 'AI agent', col: 0, row: 1 },
         { id: 'auth', icon: 'lock', label: 'Auth', sub: 'every call', col: 1, row: 0 },
-        { id: 'mcp', icon: 'server', label: 'MCP server', sub: '~1,400 LOC', col: 1, row: 1 },
+        { id: 'mcp', icon: 'server', label: 'MCP server', sub: '1,400 lines', col: 1, row: 1 },
         { id: 'api', icon: 'server', label: 'TypeScript API', sub: 'Hapi', col: 1, row: 2 },
         { id: 'tools', icon: 'blocks', label: '6 tools', sub: 'orders · sales…', col: 2, row: 1 },
         { id: 'mongo', icon: 'db', color: MONGO, label: 'MongoDB', sub: 'marketplace data', col: 3, row: 1 },
@@ -198,7 +198,7 @@ export const CASES: Record<CaseId, CaseStudy> = {
         { id: 'auth', icon: 'lock', label: 'Firebase Auth', col: 1, row: 0 },
         { id: 'functions', icon: 'server', label: 'Cloud Functions', col: 1, row: 1 },
         { id: 'db', icon: 'db', color: FIREBASE, label: 'Firebase DB', sub: 'balances · ledger', col: 2, row: 1 },
-        { id: 'sicbo', icon: 'dice', label: 'Sicbo room', sub: '~50 players', col: 0, row: 2 },
+        { id: 'sicbo', icon: 'dice', label: 'Sicbo room', sub: 'up to 50 people', col: 0, row: 2 },
         { id: 'job', icon: 'clock', label: 'Round-end job', col: 1, row: 2 },
         { id: 'batches', icon: 'queue', label: 'Batches', sub: 'transactions', col: 2, row: 2 },
         { id: 'cms', icon: 'web', label: 'Admin CMS', sub: 'Servlets · Jenkins', col: 2, row: 0 },

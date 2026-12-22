@@ -13,6 +13,12 @@ try {
     page.on('requestfailed', r => errors.push(r.url()))
     page.on('response', r => { if (r.status() >= 400) errors.push(`${r.status()} ${r.url()}`) })
     await page.goto(process.env.ROOM_URL || 'http://127.0.0.1:5181', { waitUntil: 'networkidle' })
+    // A phone opens on the desk alone; the cabinet is in view once the choices are.
+    if (width < 600) {
+      await page.locator('.btn-next').click()
+      await page.locator('.choice').first().waitFor()
+      await page.waitForTimeout(400)
+    }
     const bounds = await page.locator('[data-fumo]').evaluateAll(elements => elements.map(e => {
       const b = e.getBBox(), r = e.getBoundingClientRect()
       return { x:b.x, y:b.y, w:b.width, h:b.height, visible:r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight }

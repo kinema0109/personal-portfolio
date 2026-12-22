@@ -31,7 +31,7 @@ npm run preview    # serve dist/ on http://localhost:4173
 
 | Where | What |
 | --- | --- |
-| Intro | Two-step introduction, then three questions: *What have you worked on?* · *How do you work?* · *What about outside work?* |
+| Intro | Two-step introduction that opens with the MongoDB move and the MCP server, then three questions: *What have you worked on?* · *How do you work?* · *What about outside work?* |
 | Branch 1: Work | Career summary and stack, 3 featured projects (CBPO, CA2T, TheAvoTree), archive of all 6 projects, and a detail page for each (context, role, contributions, technologies) |
 | Branch 2: How I work | How Thọ uses AI-assisted tools, then case studies for CBPO (four stories), TheAvoTree, SingleKey and Yokara, each with a lit architecture diagram; CA2T's role-based access control deep dive |
 | Branch 3: Outside work | Gaming background, then the album on the desk |
@@ -47,12 +47,12 @@ Controls: click or tap anything; click the dialogue text (or **Next ▼**) to ad
 
 Visual-novel conventions (see `docs/ui/vn-dialogue-hud-audit.md`):
 - The textbox has **one fixed height** per layout: the text area is sized to the longest dialogue step in the current language, the portrait and advance slots are always reserved, so the box and the room never jump between lines.
-- **Choices appear only after the last line**, in a menu drawn over the room above the textbox. The room does not move or zoom when the menu appears; hotspots covered by the menu are not offered until it closes.
+- **Choices appear only after the last line**, in a menu drawn over the room above the textbox. The room does not move or zoom when the menu appears, except on upright phones (below); hotspots covered by the menu are not offered until it closes.
 
 Layout (fullscreen, the page never scrolls):
 - The pixel scene fills the whole screen at any size. A camera (`src/art/camera.ts`) reframes it so the desk and person stay in the area not covered by the UI, at whole-number pixel scales when possible.
 - **Desktop / tablet**: fixed-height dialogue box along the bottom with a portrait, the speaker name and Back/Home controls; choices appear in a menu above it after the last line. Project, CV and gallery panels open as a card on the right, and the room shifts left.
-- **Phone (portrait)**: the dialogue sits at the bottom, choices stack, and panels sit above the dialogue.
+- **Phone (portrait)**: the dialogue sits at the bottom, the room stands right on it, and panels sit above the dialogue. From 640px tall the wall carries the name and role, the camera fills the free height with the desk, and when choices open between the desk and the dialogue it pulls back to the whole room. A menu too long for that (the six-project archive on short phones) overlays the room.
 - **Phone (landscape)**: the panel gets its own column next to the dialogue.
 - The scene reacts to the conversation: the PC screen shows code, a diagram, a small game or documents depending on the branch, and the architecture of whichever project is on screen, and a speech bubble appears while Thọ is speaking.
 
@@ -61,6 +61,7 @@ Motion (all stepped, to match the pixel art):
 - **Talking portrait**: Thọ's mouth flaps a few times while a new line appears.
 - **Camera glide**: when a panel opens or closes, the room moves over in 5 frames instead of jumping. Dialogue steps, resizes and zoom changes still snap.
 - **Iris**: the first load opens with a stepped circle wipe.
+- **First visit**: the PC, the album and the drawer have a lit rim and a name until the visitor comes back (`tho-vn:visited` in localStorage). Nothing moves, so it is the same under `prefers-reduced-motion`. `node scripts/verify-first-visit.mjs` checks it.
 - **Album glint**: the album on the desk flashes a small glint every few seconds until the visitor opens the gallery. This is remembered per browser (localStorage) and comes back when pictures are added.
 - **Album viewer**: opens as a full-screen dialog over the room.
 - `prefers-reduced-motion` stops all of the above except a plain short fade on new content. Dialogue never uses a typewriter effect.

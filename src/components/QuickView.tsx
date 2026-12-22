@@ -23,7 +23,6 @@ export function QuickSheet({ content, page = false }: { content: Content; page?:
     <article className="paper quick-sheet" aria-labelledby="quick-name">
       <header className="quick-head">
         <div className="quick-who">
-          <p className="eyebrow">{q.eyebrow}</p>
           <Title id="quick-name" className="quick-name">
             {site.name}
           </Title>
@@ -60,15 +59,19 @@ export function QuickSheet({ content, page = false }: { content: Content; page?:
           {content.featuredProjects.map((p) => (
             <li key={p.id}>
               <p className="quick-project-head">
-                <strong>{p.name}</strong> <span className="meta">{p.company} · {p.period} · {p.role}</span>
+                <strong>{p.name}</strong> <span className="meta">{p.company} · {p.period}</span>
               </p>
               <p className="quick-outcome">{p.outcome}</p>
               <p className="quick-links">
-                <a href={targetToHash({ kind: 'project', id: p.id })}>{q.details}</a>
+                <a href={targetToHash({ kind: 'project', id: p.id })} aria-label={`${q.details}: ${p.name}`}>
+                  {q.details}
+                </a>
                 {p.relatedNode && (
                   <>
                     {' · '}
-                    <a href={targetToHash({ kind: 'node', id: p.relatedNode })}>{q.caseStudy}</a>
+                    <a href={targetToHash({ kind: 'node', id: p.relatedNode })} aria-label={`${q.caseStudy}: ${p.name}`}>
+                      {q.caseStudy}
+                    </a>
                   </>
                 )}
               </p>
@@ -102,7 +105,9 @@ export function QuickSheet({ content, page = false }: { content: Content; page?:
             {cvSummary.experience.map((job) => (
               <li key={job.company}>
                 <strong>{job.company}</strong>{' '}
-                <span className="meta">{formatPeriod(job.start, job.end, text.present)}</span>
+                <span className="meta">
+                  {text.cv.jobTitle} · {formatPeriod(job.start, job.end, text.present)}
+                </span>
               </li>
             ))}
             <li>

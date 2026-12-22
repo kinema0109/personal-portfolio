@@ -197,7 +197,7 @@ export interface LocaleContent {
 
   /** Dialogue generated for panels and the archive. */
   views: {
-    project: (project: Pick<Project, 'name' | 'company' | 'period' | 'role'>, hasDeepDive: boolean) => Lines
+    project: (project: Pick<Project, 'name' | 'outcome'>, hasDeepDive: boolean) => Lines
     archive: Lines
     galleryEmpty: Lines
     gallery: Lines
@@ -210,7 +210,6 @@ export interface LocaleContent {
    * index.html too, so crawlers and ATS tools read it without running the app. Facts only.
    */
   quick: {
-    eyebrow: string
     /** Under the name: role and years. */
     headline: string
     /** Employer, city and the main stack, one line. */
@@ -233,6 +232,7 @@ export interface LocaleContent {
   cases: Record<import('./caseDiagrams').CaseId, { title: string; chips: readonly string[] }>
 
   cv: {
+    jobTitle: string
     school: string
     major: string
     languages: readonly string[]
@@ -324,7 +324,6 @@ export interface LocaleContent {
       lastPage: string
       keyHint: string
       loadError: string
-      eyebrow: string
       title: string
       noPictures: string
       prev: string

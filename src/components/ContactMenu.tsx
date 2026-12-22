@@ -78,7 +78,6 @@ export function ContactMenu() {
       </button>
       {open && (
         <div ref={panelRef} id={panelId} className="paper contact-pop" role="dialog" aria-label={labels.contactTitle}>
-          <p className="contact-pop-title">{labels.contactTitle}</p>
           {email && (
             <div className="contact-pop-email">
               <a className="contact-link" href={`mailto:${email}`} onClick={() => setOpen(false)}>

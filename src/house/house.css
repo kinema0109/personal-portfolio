@@ -1,4 +1,4 @@
-/* The walkable house (house.html). Only what the room needs; the panels keep the site's own styles. */
+/* The walkable house (house.html). Only what the room needs. */
 .house { position: fixed; inset: 0; overflow: clip; background: #141830; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
 .house canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
 .house-things { position: absolute; left: 0; top: 0; width: 0; height: 0; }
@@ -16,12 +16,3 @@
 .house-hint.is-gone { opacity: 0; }
 .for-touch { display: none; }
 @media (hover: none) { .for-touch { display: inline; } .for-keys, .house-label kbd { display: none; } }
-
-.house-dialog { width: min(680px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow: auto; color: inherit; background: #15121f; border: 2px solid #74669a; cursor: default; user-select: text; -webkit-user-select: text; touch-action: pan-y; }
-.house-dialog::backdrop { background: rgb(6 8 18 / 0.72); }
-.house-dialog-bar { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; padding: 8px; background: #15121f; }
-.house-dialog-close { margin-left: auto; }
-.house-dialog .btn { min-height: 44px; }
-.house-dialog .doc { max-height: none; overflow: visible; }
-.house-projects { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
-.house-projects .link-btn { min-height: 32px; text-align: left; }

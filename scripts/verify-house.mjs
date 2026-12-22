@@ -1,5 +1,5 @@
 /**
- * Walks through the house (house.html) and uses everything in both rooms, by keyboard and by tap, at
+ * Walks through the house (house.html) and uses everything in the finished part, by keyboard and by tap, at
  * 1440, 768 and 390 px, once more with reduced motion, then measures frame rate with a slowed CPU.
  * Needs: npm install --no-save --package-lock=false playwright
  * Run:   node scripts/verify-house.mjs [URL]   (default: the dev server's /house.html; a file:// URL works)
@@ -8,8 +8,8 @@ import { chromium } from 'playwright'
 
 const url = process.argv[2] ?? 'http://127.0.0.1:5179/house.html'
 const SIZES = [[1440, 900, 1, false], [768, 1024, 2, true], [390, 844, 3, true]]
-const WALLS = { min: 2, max: 846 }
-const PANEL = { pc: '.house-dialog[open]', drawer: '.house-dialog[open]', album: '.album-viewer[open]' }
+const WALLS = { min: 16, max: 344 }
+const ROOM = { w: 360, h: 225 }
 const browser = await chromium.launch({ channel: 'msedge', headless: true })
 const check = (ok, message) => { if (!ok) throw Error(message) }
 
@@ -33,19 +33,27 @@ async function open([width, height, deviceScaleFactor, touch], extra = {}) {
 const state = (page) => page.evaluate(() => { const { world: w } = window.__house; return { x: w.x, mode: w.mode, reacted: { ...w.reacted } } })
 const ids = (page) => page.$$eval('[data-thing]', (all) => all.map((b) => b.dataset.thing))
 
-async function closePanel(page, id) {
-  if (!PANEL[id]) return
-  await page.locator(PANEL[id]).waitFor({ timeout: 4000 })
-  await page.keyboard.press('Escape')
-  await page.locator(PANEL[id]).waitFor({ state: 'detached', timeout: 2000 })
-}
 const used = (page, id, before, timeout) =>
   page.waitForFunction(([i, b]) => window.__house.world.reacted[i] !== undefined && window.__house.world.reacted[i] !== b, [id, before ?? null], { timeout })
+
+/** Every canvas pixel outside the finished part is the one plain night colour. */
+const nightBeside = ({ w, h }) => {
+  const c = document.querySelector('canvas'), { data } = c.getContext('2d').getImageData(0, 0, c.width, c.height)
+  const s = window.__house.scale, m = new DOMMatrix(getComputedStyle(document.querySelector('.house-things')).transform)
+  const left = Math.round(m.e / s), top = Math.round(m.f / s)
+  for (let y = 0; y < c.height; y++) for (let x = 0; x < c.width; x++) {
+    if (x >= left && x < left + w && y >= top && y < top + h) continue
+    const i = (y * c.width + x) * 4
+    if (data[i] !== 0x14 || data[i + 1] !== 0x18 || data[i + 2] !== 0x30) return false
+  }
+  return left <= Math.max(0, (c.width - w) / 2 + 1) && left + w >= Math.min(c.width, (c.width + w) / 2 - 1)
+}
 
 async function finish(page, name) {
   const m = await page.evaluate(() => window.__walk)
   check(m.min >= WALLS.min && m.max <= WALLS.max, `${name}: left the house ${JSON.stringify(m)}`)
-  check(m.jump <= 9, `${name}: jumped ${m.jump}`)
+  check(m.jump <= 4, `${name}: jumped ${m.jump}`)
+  check(await page.evaluate(nightBeside, ROOM), `${name}: something is drawn beside the finished part`)
   check(page.errors.length === 0, `${name}: ${page.errors}`)
   check(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${name}: page scrolls sideways`)
   await page.context().close()
@@ -59,7 +67,7 @@ async function byKeys(size, extra, name) {
   await page.waitForFunction((x) => window.__house.world.x === x, WALLS.min, { timeout: 9000 })
   await page.waitForTimeout(200)
   await page.keyboard.up('ArrowLeft')
-  for (const id of (await ids(page)).filter((i) => i !== 'chair')) {
+  for (const id of await ids(page)) {
     const inReach = (want) => document.querySelector('.house').dataset.near === want
     const { at, x } = await page.evaluate((l) => {
       const b = document.querySelector(`[data-thing=${l}]`)
@@ -73,11 +81,9 @@ async function byKeys(size, extra, name) {
       await page.waitForTimeout(80)
     }
     const before = (await state(page)).reacted[id]
-    await page.keyboard.press(id === 'fan' ? 'Space' : 'Enter')
+    await page.keyboard.press(id === 'lamp' ? 'Space' : 'Enter')
     await used(page, id, before, 6000)
-    if (id === 'pylon') { await page.waitForTimeout(700); await page.keyboard.press('Enter'); await page.waitForFunction(() => window.__house.world.power) }
-    await closePanel(page, id)
-    await page.waitForTimeout(id === 'paint' ? 200 : 60)
+    await page.waitForTimeout(60)
   }
   await page.keyboard.down('d')
   await page.waitForFunction((x) => window.__house.world.x === x, WALLS.max, { timeout: 12000 })
@@ -105,16 +111,13 @@ async function byTap(size, extra, name) {
       }, id)
       if (seen.x !== undefined) { check(seen.small >= 43.9, `${name}: ${id} target is ${seen.small}px`); hit = seen; break }
       // The floor strip in front of the furniture, below everything that can be used.
-      const floor = await page.evaluate(() => document.querySelector('.house-things').getBoundingClientRect().top + 160 * window.__house.scale)
+      const floor = await page.evaluate(() => document.querySelector('.house-things').getBoundingClientRect().top + 194 * window.__house.scale)
       await tap(seen.side < 0 ? 24 : size[0] - 24, Math.min(size[1] - 12, floor))
       await page.waitForTimeout(900)
     }
     const before = (await state(page)).reacted[id]
     await tap(hit.x, hit.y)
     await used(page, id, before, 9000)
-    // The PC needs the power back.
-    if (id === 'pylon') { await page.waitForTimeout(700); await tap(hit.x, hit.y); await page.waitForFunction(() => window.__house.world.power) }
-    await closePanel(page, id)
   }
   await finish(page, `tap ${name}`)
 }
@@ -128,10 +131,10 @@ async function byTab(size) {
     check((await page.evaluate(() => document.activeElement?.dataset?.thing)) === id, `Tab missed ${id}`)
   }
   await page.waitForTimeout(1500)
-  const box = await page.locator('[data-thing=ball]').boundingBox()
+  const box = await page.locator('[data-thing=lamp]').boundingBox()
   check(box.x >= 0 && box.x + box.width <= size[0], 'the focused thing is off screen')
   await page.keyboard.press('Enter')
-  await used(page, 'ball', undefined, 9000)
+  await used(page, 'lamp', undefined, 9000)
   await finish(page, 'tab order')
 }
 

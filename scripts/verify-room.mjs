@@ -13,6 +13,12 @@ for (const [name, width, height] of [['desktop', 1440, 900], ['mobile', 390, 844
   await page.goto('http://127.0.0.1:5179')
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.waitForTimeout(600)
+  // A phone opens on the desk alone; the cabinet is in view once the choices are.
+  if (name === 'mobile') {
+    await page.locator('.btn-next').click()
+    await page.locator('.choice').first().waitFor()
+    await page.waitForTimeout(400)
+  }
   await page.screenshot({ path: `artifacts/room-${name}.png` })
   const checks = await page.evaluate(() => {
     const refs = [...document.querySelectorAll('[data-reference]')].map(e => {

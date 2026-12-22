@@ -2343,14 +2343,20 @@ p {
     transform: translate(-50%, -50%);
   }
 }
-/* The narrowest phones: the bar's buttons no longer cover the name. */
+/* Narrow phones: the bar's buttons no longer cover the name. */
+@media (max-width: 379px) {
+  .topbar .nav-btn {
+    padding-inline: 7px;
+  }
+}
 @media (max-width: 359px) {
   .topbar .nav-btn {
     padding-inline: 5px;
   }
 }
 
-/* ── Upright phones: the wall carries the name, and choices open on it ── */
+/* ── Upright phones: the wall carries the name, and the room makes way for choices ──
+   Matches UPRIGHT_PHONE in useFreeRegion.ts. */
 .wall-name {
   display: none;
 }
@@ -2373,13 +2379,34 @@ p {
     font-size: 1.5rem;
     line-height: 1.1;
   }
-  /* The room stands on the textbox now, so its choices take the wall instead of covering the desk. */
-  .hud:not(.has-panel) .choice-menu {
-    grid-row: 1;
-    align-self: start;
+  /* A long menu needs the name's height too. */
+  .app:has(.choices > li:nth-child(5)) .wall-name {
+    display: none;
+  }
+}
+@media (max-width: 599px) and (min-height: 640px) and (max-height: 839px), (max-width: 359px) and (min-height: 640px) {
+  .app:has(.choice-menu) .wall-name {
+    display: none;
+  }
+}
+/* Tall phones: the spare height goes to the text, the name and the choices. */
+@media (max-width: 599px) and (min-height: 760px) {
+  .wall-name {
+    font-size: 1.25rem;
+  }
+  .wall-name b {
+    font-size: 2.2rem;
   }
   .lines {
-    font-size: 0.94rem;
+    font-size: 1rem;
+  }
+  .hud:not(.has-panel) .choice-menu .choice {
+    min-height: 48px;
+  }
+}
+@media (max-width: 599px) and (min-height: 900px) {
+  .lines {
+    font-size: 1.1rem;
   }
 }
 

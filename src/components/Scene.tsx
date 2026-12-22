@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from
 import {
   ALBUM_BOX,
   APARTMENT_FOCUS,
+  DESK_FOCUS,
   ApartmentScene,
   DRAWER_BOX,
   FIRE_EMBLEM_SHELF,
@@ -246,15 +247,15 @@ export function Scene({ screen, speaker, onHotspot, region, panelOpen, sparkle, 
     return () => ro.disconnect()
   }, [])
 
-  const free = region ?? { left: 0, top: 0, width: size.w, height: size.h, menu: null }
-  const target = frameCamera(size.w, size.h, free, APARTMENT_FOCUS)
-  const [pan, setPan] = useState<{ x: number; y: number } | null>(null)
-  const cam: Camera = pan ? { ...target, ...pan } : target
+  const free = region ?? { left: 0, top: 0, width: size.w, height: size.h, menu: null, closeUp: false }
+  const target = frameCamera(size.w, size.h, free, free.closeUp ? DESK_FOCUS : APARTMENT_FOCUS)
+  const [pan, setPan] = useState<Camera | null>(null)
+  const cam = pan ?? target
   const viewBox = `${cam.x} ${cam.y} ${cam.w} ${cam.h}`
 
   const measured = region !== null
   // What is on screen right now, so an interrupted glide carries on from there.
-  const shown = useRef({ measured, cam })
+  const shown = useRef({ measured, cam, closeUp: free.closeUp })
   const panelChangedAt = useRef(-Infinity)
   const targetKey = [measured, target.x, target.y, target.scale, target.w, target.h].join('|')
 
@@ -263,24 +264,25 @@ export function Scene({ screen, speaker, onHotspot, region, panelOpen, sparkle, 
   }, [panelOpen])
 
   // When a panel opens or closes, glide the room over instead of jumping.
-  // Zoom changes, resizes and the first measurement still snap. Dialogue steps and the choice menu never move the room.
+  // Zoom changes, resizes and the first measurement still snap. Dialogue steps never move the room, and the choice menu
+  // does only on upright phones, where it glides between the desk and the whole room.
   useLayoutEffect(() => {
     const from = shown.current
     const afterPanelChange = performance.now() - panelChangedAt.current < PANEL_GLIDE_WINDOW_MS
+    const closeUpChanged = from.closeUp !== free.closeUp
     const sameFraming =
       from.measured === measured &&
-      from.cam.scale === target.scale &&
-      from.cam.w === target.w &&
-      from.cam.h === target.h
+      (closeUpChanged || from.cam.scale === target.scale) &&
+      (closeUpChanged || (from.cam.w === target.w && from.cam.h === target.h))
     const moved = from.cam.x !== target.x || from.cam.y !== target.y
-    if (!afterPanelChange || !sameFraming || !moved || reducedMotion()) {
+    if (!(afterPanelChange || closeUpChanged) || !sameFraming || !moved || reducedMotion()) {
       setPan(null)
       return
     }
 
     const snap = (v: number) => Math.round(v * target.scale) / target.scale
     let frame = 0
-    setPan({ x: from.cam.x, y: from.cam.y })
+    setPan(from.cam)
     const id = window.setInterval(() => {
       frame += 1
       if (frame >= PAN_FRAMES) {
@@ -289,17 +291,16 @@ export function Scene({ screen, speaker, onHotspot, region, panelOpen, sparkle, 
         return
       }
       const t = easeInOutCubic(frame / PAN_FRAMES)
-      setPan({
-        x: snap(from.cam.x + (target.x - from.cam.x) * t),
-        y: snap(from.cam.y + (target.y - from.cam.y) * t),
-      })
+      const mix = (key: keyof Camera) => from.cam[key] + (target[key] - from.cam[key]) * t
+      const w = mix('w')
+      setPan({ x: snap(mix('x')), y: snap(mix('y')), w, h: mix('h'), scale: size.w / w })
     }, PAN_FRAME_MS)
     return () => window.clearInterval(id)
     // targetKey covers every input of `target`.
   }, [targetKey])
 
   useLayoutEffect(() => {
-    shown.current = { measured, cam }
+    shown.current = { measured, cam, closeUp: free.closeUp }
   })
 
   // Scene boxes in CSS px; each is only offered when no UI hides it, including the choice menu drawn over the room.

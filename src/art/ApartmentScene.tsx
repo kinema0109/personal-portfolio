@@ -1,4 +1,4 @@
-import type { SceneFocus } from './camera'
+import type { Rect, SceneFocus } from './camera'
 import { C, type Px } from './palette'
 import { PixelRects } from './PixelRects'
 import { FireEmblemShelf } from './GameShelf'
@@ -31,6 +31,10 @@ export const APARTMENT_FOCUS: SceneFocus = {
   primary: { x: 86, y: 8, w: 308, h: 146 },
   secondary: { x: 8, y: 4, w: 390, h: 152 },
 }
+
+/** The desk with everything on, over and under it, from the pylon to the mounted sword and up to the lamp: the phone's close-up. */
+const DESK: Rect = { x: 97, y: -3, w: 199, h: 157 }
+export const DESK_FOCUS: SceneFocus = { primary: DESK, secondary: DESK }
 
 /** Where the Fire Emblem row stands in the cabinet's bottom bay; Scene.tsx uses it to place the name labels. */
 export const FIRE_EMBLEM_SHELF = { x: 308, floor: 136 } as const

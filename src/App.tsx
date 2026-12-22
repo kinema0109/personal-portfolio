@@ -91,6 +91,7 @@ export default function App() {
   const dialogueRef = useRef<HTMLElement>(null)
   const docRef = useRef<HTMLElement>(null)
   const menuRef = useRef<HTMLElement>(null)
+  const nameRef = useRef<HTMLParagraphElement>(null)
   const linesRef = useRef<HTMLDivElement>(null)
 
   const here = current(nav)
@@ -104,7 +105,7 @@ export default function App() {
   // Text length changes with the language, so the free region is re-measured on a switch too. The power
   // is not a dependency: the HUD stays put when the pylon goes off, so the room holds still.
   const region = useFreeRegion(
-    { app: appRef, top: topRef, dialogue: dialogueRef, doc: docRef, menu: menuRef },
+    { app: appRef, top: topRef, dialogue: dialogueRef, doc: docRef, menu: menuRef, name: nameRef },
     [key, locale],
   )
 
@@ -299,8 +300,8 @@ export default function App() {
       {here.kind === 'gallery' && <GalleryPanel onClose={() => act({ type: 'back' })} />}
       {here.kind === 'quick' && <QuickView onClose={() => act({ type: 'back' })} />}
       {/* The phone's top bar has room for the given name only, so the wall over the room carries the rest. */}
-      {!hudPanel && view.choices.length === 0 && (
-        <p className="wall-name" aria-hidden="true">
+      {!hudPanel && (
+        <p ref={nameRef} className="wall-name" aria-hidden="true">
           <b>{site.name}</b>
           {content.text.role}
         </p>

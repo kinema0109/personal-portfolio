@@ -47,12 +47,12 @@ Controls: click or tap anything; click the dialogue text (or **Next ▼**) to ad
 
 Visual-novel conventions (see `docs/ui/vn-dialogue-hud-audit.md`):
 - The textbox has **one fixed height** per layout: the text area is sized to the longest dialogue step in the current language, the portrait and advance slots are always reserved, so the box and the room never jump between lines.
-- **Choices appear only after the last line**, in a menu drawn over the room above the textbox. The room does not move or zoom when the menu appears; hotspots covered by the menu are not offered until it closes.
+- **Choices appear only after the last line**, in a menu drawn over the room above the textbox. The room does not move or zoom when the menu appears, except on upright phones (below); hotspots covered by the menu are not offered until it closes.
 
 Layout (fullscreen, the page never scrolls):
 - The pixel scene fills the whole screen at any size. A camera (`src/art/camera.ts`) reframes it so the desk and person stay in the area not covered by the UI, at whole-number pixel scales when possible.
 - **Desktop / tablet**: fixed-height dialogue box along the bottom with a portrait, the speaker name and Back/Home controls; choices appear in a menu above it after the last line. Project, CV and gallery panels open as a card on the right, and the room shifts left.
-- **Phone (portrait)**: the dialogue sits at the bottom, the room stands right on it, and panels sit above the dialogue. From 640px tall the wall above the room carries the name and role, and the choices open there instead of over the desk.
+- **Phone (portrait)**: the dialogue sits at the bottom, the room stands right on it, and panels sit above the dialogue. From 640px tall the wall carries the name and role, the camera fills the free height with the desk, and when choices open between the desk and the dialogue it pulls back to the whole room. A menu too long for that (the six-project archive on short phones) overlays the room.
 - **Phone (landscape)**: the panel gets its own column next to the dialogue.
 - The scene reacts to the conversation: the PC screen shows code, a diagram, a small game or documents depending on the branch, and the architecture of whichever project is on screen, and a speech bubble appears while Thọ is speaking.
 

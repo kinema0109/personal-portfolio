@@ -199,7 +199,11 @@ stay as they were; no art was added or redrawn.
 - **First visit**: the PC, the album and the drawer carry their hover rim and their name on the opening
   scene, until the next visit. The names must not cover a sword or a figure.
 - **Phones**: the room stands on the textbox, with no empty floor between them. The spare height is wall.
-  From 640px tall, that wall carries the name and role, and the choice menu opens on it.
+  From 640px tall, that wall carries the name and role. Choices open between the desk and the textbox,
+  covering nothing on the desk. With no choices open the camera comes closer and fills the height with
+  the desk; the cabinet and its figures are then off screen, and come back with the choices or a panel.
+  This makes the phone room zoom when choices open. The owner turned that down on 2026-09-15
+  (`decision-room-makes-way`), so it needs their yes. Tablets and desktops still never move.
 - **Project menus** are 55rem wide, so each project keeps to one line and the album stays in reach.
 - **Quick view**: no boxes round the three figures, no stripe beside the projects, no capitals on its
   labels. It stays cream.

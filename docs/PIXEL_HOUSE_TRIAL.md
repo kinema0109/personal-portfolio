@@ -95,7 +95,7 @@ and 25 wide. The whole house is 564 rows.
 - **Whole house** (button, Z): world x 260 to 1592 and both floors, always. A unit is a whole number of device pixels where that fills the screen to 85 %;
   elsewhere the canvas is drawn at the next whole number up and shrunk smoothly. Below 0.75 CSS px a unit it is a map: no buttons over the things,
   a tap on a room sends him there and brings the near view back.
-- **Thọ.** 12 frames in `tho.png`, 120 in `climb.png` (one per unit of floor, six groups of nine for each direction, and twelve at rest). His head is the approved one in every
+- **Thọ.** 20 frames in `tho.png`, eight of them his run, 120 in `climb.png` (one per unit of floor, six groups of nine for each direction, and twelve at rest). His head is the approved one in every
   frame, pixel for pixel; only the blink changes four pixels behind the glasses. Both files hold him four times: as he is, in light levels 1 and 2, and in the dark.
 - **Way in.** The study's outer wall is open under a lintel: a module for the study calls `doorway(q)` instead of `posts`. The porch in front of it is the garden's.
 - **Light on him.** `draw.ts` works out, when it is first needed, which pixels of his edge face the bulb: on the floor for every six units of distance, on the stairs for every
@@ -173,6 +173,38 @@ A module is one file named like the room, `scripts/house/<id>.py`; `workshop.py`
 All seven rooms are listed in `rooms/things.ts` and `rooms/looks.ts`, so a change to a room touches only its own module and folder.
 Nothing stands in front of the lane: he is always drawn over the room. Two rooms share one post, the left post of the right-hand room.
 
+## The small game
+
+Sparkle, the left plush of the study's cabinet, takes the Grey Seer's five pots of paint and hides. It begins by itself, needs no words, and never moves Thọ, opens anything or holds anyone up:
+while a page is open it waits, without its picture or after an error the house goes on without it, and everything else in the house opens as always.
+
+**A round.** He has walked 60 units on the ground floor near the workshop: she carries the pots off on her head, with marks of paint for her first 160 units. She poses as one of nine things. Use the odd one: a pot
+comes over to him and hops behind him, and she is off to the next place. Four places, then a second Thọ upstairs who copies every step until a wall stops him. Within 90 units of the Seer the pots go
+home and he paints a figure for each; with all five painted they march behind Thọ. She sits in the study again; use her there for another round. Not found for 70 s she comes out herself, once before the
+first find and twice a round. Reduced motion: nothing hops or runs, everything is where it belongs at once.
+
+| File in `src/house/game/` | What |
+|---|---|
+| `places.ts` | The nine places and every word |
+| `learn.ts` | How she learns, and what she remembers |
+| `game.ts` | The rules: one state, one step a frame; without DOM and pictures |
+| `show.ts` | From the state to a list of sprites |
+| `draw.ts`, `game.png`, `game.json` | The sprites on the canvas; `scripts/house/sparkle.py` draws them, the lower half of the picture is for rooms without their lamp |
+| `Odds.tsx`, `beside.ts` | Her boxes in the X-ray, clear of everything else that is written |
+| `keep.ts` | Reads and writes her notes in this browser |
+
+**How it hangs together with the house.** `world.guest` is one more thing to use whose place changes; she is it while she can be used. A room asks `pen.home(sprite)` before it draws what the game may have taken: the
+workshop its `pot-<colour>` and `grey0` to `grey4`, the study its plush (`sit`). In `house/draw.ts`, `Extras` is all the drawing knows of the game.
+
+**She learns** with multiplicative weights (Hedge). Within 40 units of a place for a quarter of a second, or using it, counts as looking there. After each search a place loses 0.6 to the power of the
+places looked at before it; old losses fade by a tenth. The weight is `exp(-2 x losses)`, mixed with a tenth of pure chance. The room he is in, the one he just found her in and places used in this round are left out; a
+newcomer's first draw is among hall, study and garden. The X-ray shows the odds of the very draw that put her there. The notes stay in the browser (`localStorage`, `tho-house:sparkle`, with a version); nothing is sent.
+`node tests/game/simulate.ts` prints after how many looks made-up visitors find her, against pure chance: with a habit about 6.5 places instead of 4.7.
+
+**To add a place:** a line in `HIDES` in `places.ts` (box and standing place in room coordinates, beside it and never in front of it), and in `sparkle.py` its five sprites: `<id>0` still, `<id>1` what gives her away, `<id>L` and
+`<id>R` looking left and right, `<id>Caught`. Then `py scripts/house/sparkle.py`, `py scripts/house/check_sparkle.py`, `node --test "tests/game-*.test.ts"`. If it replaces a thing of the room, name that in `spotOf` (`instead`).
+`?seed=N` fixes every draw. Without a seed the ordinary walks of `verify-house.mjs` leave the game out; its parts named `game` play whole rounds.
+
 ## Assets
 
 | assetId | What | Made by |
@@ -183,12 +215,14 @@ Nothing stands in front of the lane: he is always drawn over the room. Two rooms
 | `house-tho`, `house-tho-climb` | Thọ | `tho.py` from `THO` in `figures.py` |
 | `house-seer` | The Grey Seer, seven poses | `seer_pose` in `figures.py` from `SEER` |
 | `house-robot`, `house-minis` | The pylon's worker (left, and mirrored right; with and without its card), painted and grey figures | `probe.py`, `minis2.py` |
+| `house-game` | The small game: Sparkle, her nine disguises, pots, painted figures, the double's tails | `sparkle.py` |
 | `house-signs` | The six signs of the cabinet, 7 x 6 each | `SIGNS` in `workshop.py` |
 
 ## Known limits
 
 - Hall, gallery and garden have lamps that cannot be switched and give him no lit edge.
-- From the garden to the library is a walk of about half a minute.
+- From the garden to the library he runs about 17 seconds: on a way longer than 100 units, or with an arrow held for 0.7 s, he runs.
+- The small game: her rules are tested against made-up visitors, not real ones. A phone held upright shows 167 units of the house, so there she is out of sight sooner than on a wide screen.
 - The numbers under the machines give way to the robot's panel; only the robot keeps its own then.
 - `find_thing` finds the first of several things with one name: four rooms have a "Lamp".
 - The packed file needs its two folders beside it for the album and the CV.

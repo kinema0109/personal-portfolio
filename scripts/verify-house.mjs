@@ -470,7 +470,7 @@ async function xray(size, extra, name) {
 // ---- the small game: whole rounds, from the page's own buttons and keys
 const game = (page) => page.evaluate(() => { const g = window.__house.game(), { guest } = window.__house.world; return { phase: g.phase, place: g.place, found: g.found, now: g.now, marches: g.march !== null, row: g.row.length, notes: g.notes, guest: guest && { at: guest.at, lane: guest.lane, say: guest.say, label: guest.label, heard: guest.heard } } })
 const phase = (page, ...names) => until(page, (n) => n.includes(window.__house.game().phase), names, 40000)
-/** Every frame: no box of the odds over another box or off the screen, and her button where she is, large enough for a finger. */
+/** Every frame: no box of the odds over another box, off the screen or while she does not hide, and her button where she is, large enough for a finger. */
 const watchGame = (page) => page.evaluate(() => {
   // React writes a label one frame after the picture: only what lasts for three frames of the screen is wrong.
   const frame = window.__raf ?? requestAnimationFrame
@@ -485,6 +485,7 @@ const watchGame = (page) => page.evaluate(() => {
       if (Math.min(r.width, r.height) < 43.9) now = `her button is ${r.width} x ${r.height}`
       if (Math.abs(r.left + r.width / 2 - (x + bw / 2 - Math.round(c.x)) * scale) > 1.5 || Math.abs(r.top + r.height / 2 - (y + bh / 2 - Math.round(c.y)) * scale) > 1.5) now = `her button is not where she is, ${w.guest.label}`
     }
+    if (window.__house.game()?.phase !== 'hidden' && document.querySelector('.house-odds p')) now = 'odds while she does not hide'
     if (w.xray) {
       const seen = [...document.querySelectorAll('.house-odds p, .house-numbers p, .house-label, .house-line:not(.is-quiet)')].filter((p) => getComputedStyle(p).visibility === 'visible').map((p) => ({ ...rect(p), odds: !!p.closest('.house-odds') }))
       for (const a of seen.filter((q) => q.odds)) {
@@ -571,7 +572,6 @@ async function play(size, extra, how, name, seed) {
   check(texts.length === 9 && texts.every((t) => /^Sparkle\? \d+%$/.test(t)) && Math.abs(texts.reduce((s, t) => s + parseInt(t.split(' ')[1]), 0) - 100) <= 4, `${name}: ${texts}`)
   if (size[0] < 1440) { await page.keyboard.press('z'); await page.waitForTimeout(200); check((await page.locator('.house-odds').count()) === 0, `${name}: odds on the map`); await page.keyboard.press('z') }
   const said = [await catchHer(page, size, how, name)]
-  check((await page.locator('.house-odds p').count()) === 0, `${name}: odds of a place where she was`)
   // The page above was opened from afar, so the camera looked at the laptop meanwhile and not at him.
   await page.evaluate(() => { Object.assign(window.__walk, { unseen: 0, worst: 0 }) })
   await page.keyboard.press('x')
@@ -641,6 +641,18 @@ async function dark(size, extra, name) {
   check(light.every((v, i) => shade[i] < v && shade[i] > v * 0.4), `${name}: ${light} became ${shade}`)
   await finish(page, name, true)
 }
+/** If the game breaks, only the game is gone: he walks on, and things open. */
+async function broken(size, extra, name) {
+  const page = await open(size, extra, true, 1)
+  await page.evaluate(() => { window.__house.game().pots.length = 0 })
+  await page.keyboard.down('ArrowRight'); await until(page, () => !window.__house.game()); await page.keyboard.up('ArrowRight')
+  const s = SPOTS.find((q) => q.id === 'laptop')
+  await goByKeys(page, { x: s.at, lane: s.lane })
+  await page.keyboard.press('Enter')
+  await opened(page, name, s, () => page.keyboard.press('Escape'))
+  check((await page.locator('[data-thing=sparkle]').count()) === 0, `${name}: her button is still there`)
+  await finish(page, name)
+}
 
 /** Between them: every room by keys and by tap, both ways through the hall and over the stairs. */
 const WAY = { far: ['study', 'garden', 'gallery'], near: ['library', 'landing', 'workshop'] }
@@ -657,6 +669,7 @@ const jobs = [
   ['x-ray 390 reduced motion', () => xray(SIZES[2], calm, 'x-ray 390 reduced motion')],
   ...SIZES.flatMap((s, i) => [{}, calm].flatMap((e, j) => ['keys', 'tap'].map((how) => { const n = `game ${how} ${s[0]}${e === calm ? ' reduced motion' : ''}`; return [n, () => play(s, e, how, n, 1 + i * 2 + j)] }))),
   ...[SIZES[0], SIZES[2]].flatMap((s) => [[`game button ${s[0]}`, () => herButton(s, {}, `game button ${s[0]}`)], [`game dark ${s[0]}`, () => dark(s, {}, `game dark ${s[0]}`)]]),
+  ['game broken 1440', () => broken(SIZES[0], {}, 'game broken 1440')],
   ['tab order 1440', () => byTab(SIZES[0], {}, 'tab order 1440')], ['tab order 390 reduced motion', () => byTab(SIZES[2], calm, 'tab order 390 reduced motion')],
 ].filter(([name]) => ONLY === '' || ONLY === 'walks' || name.includes(ONLY))
 const failed = [], took = []

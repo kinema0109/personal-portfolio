@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
 import { abovePanel, aimX, aimY, fit, laneAt, onHouse, panelRoom, type Size } from './camera.ts'
-import { draw, loadArt, type Art, type Scene, type View } from './draw'
+import { draw, loadArt, type Art, type Extras, type Scene, type View } from './draw'
 import { FLOOR, place, STOREY, top, type Lane } from './layout.ts'
 import { Numbers, placeNumbers } from './Numbers'
 import { GalleryPanel } from '../components/GalleryPanel'
@@ -198,13 +198,15 @@ export function House() {
       const ease = (a: number, z: number) => (calm || Math.abs(z - a) < 0.5 ? z : a + (z - a) * (1 - Math.exp(-ms / 190)))
       cam.current = { x: ease(from.x, want.x), y: ease(from.y, want.y) }
       const view: View = { x: Math.round(cam.current.x), y: Math.round(cam.current.y), w: size.w, h: size.h, k: size.k }
-      const p = play.current
-      if (p && !reading) {
+      let p = play.current, game: Extras | null = null
+      // Whatever goes wrong in the game, the house goes on without it.
+      if (p) try {
         const { notes } = p.game
-        stepGame(p.game, w, view, open)
+        if (!reading) stepGame(p.game, w, view, open)
         if (p.game.notes !== notes) write(p.game)
-      }
-      const scene: Scene = { world: w, drawer: talk.current.drawer, lit: rim, still: calm, tap: tap.current, game: p && extras(p.game, w, p.art) }
+        game = extras(p.game, w, p.art)
+      } catch (e) { console.error(e); p = play.current = null; w.guest = null }
+      const scene: Scene = { world: w, drawer: talk.current.drawer, lit: rim, still: calm, tap: tap.current, game }
       if (!w.xray || time < wipe) draw(g, art, view, scene)
       let taken: Rect[] = []
       if (w.xray || time < wipe) {
@@ -351,7 +353,8 @@ export function House() {
             )
           })}
         </div>
-        {label && line?.who !== label.id && <span ref={tag} className="house-label" aria-hidden="true">{label.label}{!asking && !elsewhere && <kbd>Enter</kbd>}</span>}
+        {/* No label where words stand; Sparkle's last words may still stand where she was before. */}
+        {label && !(line?.who === label.id && line.over[0] === label.box[0] + label.box[2] / 2) && <span ref={tag} className="house-label" aria-hidden="true">{label.label}{!asking && !elsewhere && <kbd>Enter</kbd>}</span>}
         <p ref={bubble} role="status" className={`house-line${line ? '' : ' is-quiet'}`}>{line?.text}</p>
         {window.location.protocol !== 'file:' && <a className="nav-btn house-back" href="/">← Back to the site</a>}
         <div className="house-switches">

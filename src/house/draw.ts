@@ -351,6 +351,8 @@ export function draw(g: CanvasRenderingContext2D, all: Art, v: View, s: Scene, b
     }
   }
   let warm = (_alpha: number) => {}
+  /** In the place of another thing she gets that one's rim. */
+  const lit = (s.lit === SPARKLE && w.guest?.instead) || s.lit
   /** `own`: in the colours of the lit room, whatever else is blue or dark. */
   const pen = (p: Place, room: Loaded, own: boolean): Pen => {
     const { at } = LOOKS[p.id].sprites!, atlas = own ? all.plain.rooms[p.id]!.atlas! : room.atlas!, on = own || lampOn(w, p)
@@ -359,10 +361,10 @@ export function draw(g: CanvasRenderingContext2D, all: Art, v: View, s: Scene, b
       g.drawImage(src, ax, ay, sw, sh, x + dx, y + dy, sw, sh)
     }
     const put = (n: string, dx = 0, dy = 0) => from(atlas, n, dx, dy)
-    const rim = (id: string, n: string, dx = 0, dy = 0) => { if (id === s.lit) for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) from(room.halo!, n, dx + ox, dy + oy) }
+    const rim = (id: string, n: string, dx = 0, dy = 0) => { if (id === lit) for (const [ox, oy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) from(room.halo!, n, dx + ox, dy + oy) }
     const since = (id: string) => (w.reacted[id] === undefined ? Infinity : w.now - w.reacted[id])
     return {
-      t, now: w.now, still, blue: blue && !own, lit: s.lit, drawer: s.drawer, on: (id) => isOn(w, id), since, answer: (id) => (still ? Infinity : since(id)), put, rim,
+      t, now: w.now, still, blue: blue && !own, lit, drawer: s.drawer, on: (id) => isOn(w, id), since, answer: (id) => (still ? Infinity : since(id)), put, rim,
       home: (n) => s.game?.home(n) ?? true,
       man: { x: Math.round(w.x) - p.x, y: Math.round(rowOf(w)) - CHEST - top(p.lane) },
       warm: (alpha) => { g.save(); g.translate(-p.x, -top(p.lane)); warm(alpha); g.restore() },

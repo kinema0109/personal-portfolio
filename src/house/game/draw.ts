@@ -21,10 +21,13 @@ const RIM = [[1, 0], [-1, 0], [0, 1], [0, -1]]
 
 export function extras(game: Game, w: World, art: GameArt): Extras {
   const items = show(game, w, table), home = new Set(items.filter((i) => i.home).map((i) => i.sprite))
-  const own = items.filter((i) => !i.home || !ROOMS.has(i.sprite))
-  const one = (g: CanvasRenderingContext2D, img: Picture, { sprite, x, y, flip }: Item, half: number, ox = 0, oy = 0) => {
+  // Looked up here and not while drawing: a name that does not exist fails before anything is on the canvas.
+  const own = items.filter((i) => !i.home || !ROOMS.has(i.sprite)).map((i) => {
     // A mark on the floor is two units of its pot's paint.
-    const [ax, ay, sw, sh, dx, dy] = sprite.startsWith('mark-') ? [SPRITES[sprite.replace('mark', 'pot')][0], SPRITES[sprite.replace('mark', 'pot')][1] + 3, 2, 1, -1, -1] : SPRITES[sprite]
+    const mark = i.sprite.startsWith('mark-'), [ax, ay, sw, sh, dx, dy] = SPRITES[i.sprite.replace('mark', 'pot')]
+    return { ...i, cell: mark ? [ax, ay + 3, 2, 1, -1, -1] : [ax, ay, sw, sh, dx, dy] }
+  })
+  const one = (g: CanvasRenderingContext2D, img: Picture, { cell: [ax, ay, sw, sh, dx, dy], x, y, flip }: Item & { cell: number[] }, half: number, ox = 0, oy = 0) => {
     g.save()
     g.translate(x + ox, y + oy)
     if (flip) { g.translate(1, 0); g.scale(-1, 1) }
@@ -40,7 +43,7 @@ export function extras(game: Game, w: World, art: GameArt): Extras {
       if (!now.length) return
       const img = blue ? art.blue : art.plain
       for (const i of now) {
-        if (i.hers && lit === SPARKLE) for (const [ox, oy] of RIM) one(g, art.halo, i, 0, ox, oy)
+        if (i.hers && lit === SPARKLE && !w.guest?.instead) for (const [ox, oy] of RIM) one(g, art.halo, i, 0, ox, oy)
         one(g, img, i, 0)
       }
       for (const r of dark) {

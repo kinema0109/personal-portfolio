@@ -1,4 +1,4 @@
 import type { Look } from '../../draw'
-import shell from './shell.png'
+import piece from './piece.png'
 
-export const look: Look = { layers: [[shell, 0, 0]] }
+export const look: Look = { piece }

@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
 import { draw, loadArt, type Art, type Scene, type View } from './draw'
 import { FLOOR, HEIGHT, place, STOREY, top, WALLS, WORLD, type Lane } from './layout.ts'
-import { PALETTE } from './palette.ts'
-import { climb, goUse, nearest, newWorld, rowOf, spot, SPOTS, step, walkTo, type World } from './world.ts'
+import { climb, goUse, nearest, newWorld, rowOf, spot, SPOTS, START, step, walkTo, type World } from './world.ts'
 
 /** A screen shows at least this much of a room; a phone held upright follows him through it. */
 const MIN_W = 165
-const MIN_H = 200
+const MIN_H = 250
 /** The smallest finger target, in CSS px. */
 const TOUCH = 44
 
-/** Whole device pixels per art pixel, so every art pixel is the same size. The view of the whole house halves them. */
+/** Both floors, from the upper beam to the floor under his feet. */
+const BOTH = STOREY + FLOOR + 30
+
+/** Whole device pixels per art pixel, so every art pixel is the same size. The view of the whole house halves them, or takes fewer until both floors fit. */
 function fit(width: number, height: number, whole: boolean) {
   const dpr = window.devicePixelRatio || 1
   const near = Math.max(1, Math.floor(Math.min((width * dpr) / MIN_W, (height * dpr) / MIN_H)))
-  const scale = (whole ? Math.max(1, Math.floor(near / 2)) : near) / dpr
+  const scale = (whole ? Math.max(1, Math.min(Math.floor(near / 2), Math.floor((height * dpr) / BOTH))) : near) / dpr
   return { scale, w: Math.ceil(width / scale), h: Math.ceil(height / scale), whole }
 }
 type Size = ReturnType<typeof fit>
@@ -24,7 +26,7 @@ function aimX(x: number, w: number, still: boolean) {
   const span = WORLD.to - WORLD.from
   if (span <= w) return Math.round((span - w) / 2)
   if (still) {
-    // Reduced motion: fixed views side by side, and a cut from one to the next.
+    // Reduced motion, as he walks: fixed views side by side, and a cut from one to the next.
     // They overlap, so a tap near the edge of one always leads on to the next.
     const pages = Math.ceil((span - w) / (w - 56)) + 1
     const page = Math.min(pages - 1, Math.max(0, Math.floor((x / span) * pages)))
@@ -35,13 +37,11 @@ function aimX(x: number, w: number, still: boolean) {
 /** The same for the row he stands on: one storey, or both of them with as much roof as fits. */
 function aimY(row: number, { h, whole }: Size, still: boolean) {
   // With reduced motion the picture cuts to the upper floor when his head comes through it.
-  if (whole) return Math.round(h > HEIGHT + 90 ? (HEIGHT - 90 - h) / 2 : HEIGHT - 2 - h)
+  if (whole) return Math.round(h > HEIGHT + 90 ? (HEIGHT - 90 - h) / 2 : Math.min(0, HEIGHT - h))
   const storey = still ? (row > FLOOR + 71 ? STOREY : 0) : row - FLOOR
-  // On an upright phone the room sits a little low, nearer the thumb.
-  return storey + 112.5 - h * (h > 260 ? 0.55 : 0.5)
+  // A room's picture is 300 rows high. On an upright phone the room sits a little low, nearer the thumb.
+  return storey + (300 - h) * (h > 300 ? 0.6 : 0.35)
 }
-/** The palette's interface colours, for house.css. */
-const COLOURS = Object.fromEntries([...Object.entries(PALETTE.interface), ['sky', PALETTE.night.sky]].map(([k, v]) => [`--${k}`, v])) as CSSProperties
 /** The floor a finger points at; over the garden there is only one. */
 const laneAt = (x: number, y: number): Lane => (y < STOREY && x > WALLS.left - 13 ? 'upper' : 'ground')
 
@@ -51,14 +51,15 @@ export function House() {
   const bubble = useRef<HTMLParagraphElement>(null)
   const world = useRef<World>(newWorld())
   const held = useRef<(-1 | 1)[]>([])
-  const drag = useRef<{ x: number; y: number } | null>(null)
-  /** A thing reached with Tab: the camera shows it until he moves. */
-  const look = useRef<{ x: number; row: number } | null>(null)
+  /** The finger that is down, and from when on he follows it: a quick tap means the place it hit, even if the camera cuts away under it. */
+  const drag = useRef<{ x: number; y: number; from: number } | null>(null)
   const cam = useRef<{ x: number; y: number } | null>(null)
   const tap = useRef<Scene['tap']>(null)
   const [art, setArt] = useState<Art | null>(null)
   const [whole, setWhole] = useState(false)
   const [size, setSize] = useState(() => fit(window.innerWidth, window.innerHeight, false))
+  /** What the camera shows until he moves: a thing reached with Tab, and at first the whole workshop where a screen can hold it. */
+  const look = useRef(size.w < START.room.w ? null : { x: START.room.x + START.room.w / 2, row: STOREY + FLOOR })
   const [still, setStill] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [pointed, setPointed] = useState<string | null>(null)
   const [near, setNear] = useState<string | null>(null)
@@ -92,7 +93,7 @@ export function House() {
       // Never negative: the first frame's clock can be a little behind performance.now().
       const ms = Math.max(0, Math.min(50, time - last))
       last = time
-      if (drag.current && cam.current) {
+      if (drag.current && cam.current && time > drag.current.from) {
         const x = cam.current.x + drag.current.x / size.scale
         walkTo(w, x, laneAt(x, cam.current.y + drag.current.y / size.scale))
       }
@@ -101,7 +102,7 @@ export function House() {
 
       // The camera leads him a little and settles without overshoot.
       const { lit: rim, still: calm } = shown.current
-      const wantX = aimX(look.current?.x ?? w.x + (calm || w.mode !== 'walk' || w.lane === 'stairs' ? 0 : w.face * 18), size.w, calm)
+      const wantX = aimX(look.current?.x ?? w.x + (calm || w.mode !== 'walk' || w.lane === 'stairs' ? 0 : w.face * 18), size.w, calm && !look.current)
       const wantY = aimY(look.current?.row ?? rowOf(w), size, calm)
       const from = (!cut && cam.current) || { x: wantX, y: wantY }
       cut = false
@@ -171,7 +172,7 @@ export function House() {
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
     if (e.button !== 0 || (e.target as Element).closest('button, a')) return
     look.current = null
-    drag.current = { x: e.clientX, y: e.clientY }
+    drag.current = { x: e.clientX, y: e.clientY, from: performance.now() + 250 }
     e.currentTarget.setPointerCapture(e.pointerId)
     if (cam.current === null) return
     // Ordered here and not only in the frame loop: a quick tap is over before the next frame.
@@ -180,7 +181,7 @@ export function House() {
     walkTo(world.current, x, lane)
     tap.current = { x: Math.round(world.current.goal!.x), y: top(lane) + FLOOR, at: world.current.now }
   }
-  const onMove = (e: PointerEvent) => { if (drag.current) drag.current = { x: e.clientX, y: e.clientY } }
+  const onMove = (e: PointerEvent) => { if (drag.current) drag.current = { ...drag.current, x: e.clientX, y: e.clientY } }
   const onUp = () => { drag.current = null }
 
   const use = (id: string, pointer: boolean) => {
@@ -194,7 +195,7 @@ export function House() {
 
   const label = lit ? spot(lit) : null
   return (
-    <div className="house" style={COLOURS} data-near={near ?? undefined} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
+    <div className="house" data-near={near ?? undefined} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
       <h1 className="visually-hidden">A house to walk around: two floors, a garden and a flight of stairs</h1>
       <canvas ref={canvas} width={size.w} height={size.h} style={{ width: size.w * size.scale, height: size.h * size.scale }} aria-hidden="true" />
       <div className="house-things" ref={things}>

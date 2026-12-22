@@ -39,8 +39,8 @@ function sole(frame, row, from, to) {
   return l === null ? null : [l, r]
 }
 let worst = 0
-// The near shoe stands on row 72, the far one a row higher; each is down for frames 0-4 of its own half of the cycle.
-for (const [side, row, first] of [['near', 72, 0], ['far', 71, 4]]) {
+// Both shoes stand on row 72; each is down for frames 0-4 of its own half of the cycle.
+for (const [side, row, first] of [['near', 72, 0], ['far', 72, 4]]) {
   let print = null, drift = 0
   const seen = [], w = newWorld()
   w.x = 40.3
@@ -67,11 +67,12 @@ for (const [side, row, first] of [['near', 72, 0], ['far', 71, 4]]) {
 if (worst > 1) process.exitCode = 1
 
 /** The top of the flight under world column `x`. */
-const tread = (x) => STOREY + FLOOR - rise(Math.max(0, Math.min(19, Math.ceil((STAIRS.first - x) / STAIRS.tread))))
+const tread = (x) => STOREY + FLOOR - rise(Math.floor((STAIRS.start - x + 4) / STAIRS.tread))
 for (const face of [-1, 1]) {
   let off = 0, seen = 0
   for (let x = STAIRS.top; x <= STAIRS.foot; x++) {
-    const n = climbPose(x, face)
+    // On a whole tread he may also be standing still, in a frame of its own.
+    for (const n of [climbPose(x, face), (STAIRS.start - x) % STAIRS.tread ? null : climbPose(x, face, true)]) {
     if (n === null) continue
     seen++
     const y = Math.round(stairY(x)) - 73, ax = (n % 18) * 52, ay = Math.floor(n / 18) * 88
@@ -79,7 +80,8 @@ for (const face of [-1, 1]) {
     const gaps = []
     for (let c = 0; c < 52; c++) for (let r = 87; r >= 60; r--) if (climb(ax + c, ay + r)) { gaps.push(Math.abs(y + r + 1 - tread(x + face * (c - 24)))); break }
     off = Math.max(off, gaps.sort((a, b) => a - b)[4])
+    }
   }
   console.log(`stairs ${face < 0 ? 'up' : 'down'}: ${seen} places, the shoe he stands on is at most ${off} unit(s) off its tread`)
-  if (off > 2) process.exitCode = 1
+  if (!(off <= 2)) process.exitCode = 1
 }

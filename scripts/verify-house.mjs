@@ -168,7 +168,12 @@ async function byTap(size, extra, name, part) {
     // From one floor straight to a place on the other, where both can be seen.
     await page.locator('.house-whole').click()
     await find('upstairs')
-    const q = await page.evaluate((row) => { const h = window.__house, c = h.cam(); return { x: innerWidth * 0.8, y: (row - c.y) * h.scale } }, FLOOR + 9)
+    const q = await page.evaluate((row) => { const h = window.__house, c = h.cam(), y = (row - c.y) * h.scale
+      // A finger's width off every thing: a touch screen gives a near miss to the button beside it.
+      let x = innerWidth * 0.8
+      while ([-24, 0, 24].some((dx) => [-24, 0, 24].some((dy) => document.elementFromPoint(x + dx, y + dy)?.closest('button')))) x += 4
+      return { x, y }
+    }, FLOOR + 9)
     await tap(q.x, q.y)
     await arrived(page, 'upper')
   } else for (const id of ids) {
@@ -197,7 +202,7 @@ async function byTab(size, extra, name) {
   await finish(page, name, true)
 }
 
-/** Z shows both floors at half the scale, in whole device pixels, and gives the near view back. */
+/** Z shows both floors at half the scale or, where they do not fit, the largest smaller one, in whole device pixels, and gives the near view back. */
 async function wholeHouse(size, extra, name) {
   const page = await open(size, extra)
   const near = await page.evaluate(() => window.__house.scale)
@@ -206,8 +211,8 @@ async function wholeHouse(size, extra, name) {
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
   const v = await page.evaluate(() => ({ s: window.__house.scale, y: window.__house.cam().y, h: innerHeight, dpr: devicePixelRatio, on: document.querySelector('.house-whole').getAttribute('aria-pressed') }))
   const px = v.s * v.dpr
-  check(Math.abs(px - Math.round(px)) < 1e-6 && Math.round(px) === Math.max(1, Math.floor(Math.round(near * v.dpr) / 2)), `${name}: ${px} device pixels per unit`)
-  check(v.y <= 5 && v.y + v.h / v.s >= 414, `${name}: not both floors, ${JSON.stringify(v)}`)
+  check(Math.abs(px - Math.round(px)) < 1e-6 && Math.round(px) === Math.min(Math.max(1, Math.floor(Math.round(near * v.dpr) / 2)), Math.floor((v.h * v.dpr) / (top('ground') + FLOOR + 30))), `${name}: ${px} device pixels per unit`)
+  check(v.y <= 5 && v.y + v.h / v.s >= top('ground') + FLOOR + 30, `${name}: not both floors, ${JSON.stringify(v)}`)
   check(v.on === 'true', `${name}: the button does not say so`)
   await page.keyboard.press('Z')
   await until(page, (s) => window.__house.scale === s, near)

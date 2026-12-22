@@ -61,8 +61,10 @@ export interface World {
   say: { who: string; text: string; until: number } | null
 }
 
+/** Where he stands at first: as in the approved picture of the workshop. */
+export const START = { x: place('workshop').x + 141, room: place('workshop') }
 export const newWorld = (): World => ({
-  now: 0, x: place('workshop').x + 53, lane: 'ground', face: 1, mode: 'stand', since: 0, walked: 0, goal: null, using: null,
+  now: 0, x: START.x, lane: 'ground', face: 1, mode: 'stand', since: 0, walked: 0, goal: null, using: null,
   hit: false, used: {}, reacted: {}, say: null,
 })
 export const isOn = (w: World, id: string) => (w.used[id] ?? 0) % 2 === 0
@@ -109,7 +111,7 @@ function settle(w: World) {
   const up = w.face === -1
   const tread = (up ? Math.ceil : Math.floor)(climbed(w.x) / STAIRS.tread)
   if (tread <= 0) walkTo(w, END.ground, 'ground')
-  else if (tread >= 19) walkTo(w, END.upper, 'upper')
+  else if (tread >= STAIRS.treads) walkTo(w, END.upper, 'upper')
   else w.goal = { x: w.x + climbed(w.x) - tread * STAIRS.tread, lane: 'stairs', use: null }
 }
 
@@ -180,11 +182,32 @@ export const lean = (row: number, past: number) => Math.round(-past * Math.max(0
 /**
  * The drawn climb frame at whole unit `x`, one per unit of floor, or null where the stairs are still level floor.
  * Six groups of nine are drawn: first tread, second, any even one, any odd one, last tread, floor; going down has its own six.
+ * `rests`: the frame of that group with both shoes down.
  */
-export function climbPose(x: number, face: 1 | -1): number | null {
-  const n = face === -1 ? climbed(x) : 19 * STAIRS.tread - climbed(x)
-  if (n < 0 || n >= 20 * STAIRS.tread) return null
+export function climbPose(x: number, face: 1 | -1, rests = false): number | null {
+  const n = face === -1 ? climbed(x) : STAIRS.treads * STAIRS.tread - climbed(x)
+  if (n < 0 || n >= (STAIRS.treads + 1) * STAIRS.tread) return null
   const tread = Math.floor(n / STAIRS.tread)
-  const group = tread < 2 ? tread : tread > 17 ? tread - 14 : 2 + (tread % 2)
+  const group = tread < 2 ? tread : tread > STAIRS.treads - 2 ? tread - STAIRS.treads + 5 : 2 + (tread % 2)
+  if (rests) return 108 + (face === -1 ? 0 : 6) + group
   return (face === -1 ? 0 : 54) + group * STAIRS.tread + (n % STAIRS.tread)
+}
+
+/** The treads his shoes stand on at `x`: a shoe is down while his body is between 0.66 of a tread before it and 0.42 after (scripts/house/tho.py). */
+export function treads(x: number, face: 1 | -1): number[] {
+  const s = face === -1 ? climbed(x) / STAIRS.tread : STAIRS.treads - climbed(x) / STAIRS.tread
+  return [Math.floor(s), Math.floor(s) + 1].filter((j) => s >= j - 0.66 && s <= j + 0.42).map((j) => (face === -1 ? j : STAIRS.treads - j))
+    .filter((n) => n > 0 && n < STAIRS.treads)
+}
+
+/** The row where wall and floor meet, `FLOOR0` in scripts/house/hand.py: the lamp's height counts from there. */
+const WALLFOOT = 201
+/** A lamp as its room describes it: the bulb's place in the room, and the tangent of half the angle its shade opens to. */
+export interface Lamp { x: number; y: number; open: number }
+/** Half the width of its cone on the floor. */
+export const cone = (lamp: Lamp) => (WALLFOOT - lamp.y) * lamp.open
+/** The light level on his edge that faces the bulb, `away` units beside it: 2 in the cone, 1 at its rim, 0 outside. */
+export function lightOn(lamp: Lamp, away: number): 0 | 1 | 2 {
+  const reach = cone(lamp), d = Math.abs(away)
+  return d < reach * 0.9 ? 2 : d < reach ? 1 : 0
 }

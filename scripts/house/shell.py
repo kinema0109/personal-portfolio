@@ -1,123 +1,101 @@
-"""Draws everything of the walkable house that is not a finished room, as plain flat shapes at one pixel per unit: the empty
-shell of every room, the stairs, roof, outer walls, ground and night. Places come from src/house/layout.ts, colours from
-src/house/palette.ts. Run after a change of either: py scripts/house/shell.py   (needs numpy, Pillow, node)"""
-import json, subprocess
+"""Draws everything of the walkable house that is not a finished room, in the hand of hand.py: every room that has no module of its own yet
+as an empty shell, the stairs, the roof and the night with the lawn. Places come from src/house/layout.ts, colours from hand.MAT; the few
+colours the page itself needs go into src/house/art/colours.json. Run after a change of either: py scripts/house/shell.py"""
+import json
 from pathlib import Path
+from types import SimpleNamespace
 import numpy as np
 from PIL import Image
+from export import HOUSE, NIGHT, PLAN, ROOMS, export, save
+from hand import FIX, MAT, RAMP, Pic, compose, doorway, frame, mask, posts, rgb
 
-HOUSE = Path(__file__).resolve().parents[2] / 'src' / 'house'
-js = (f"import * as l from '{(HOUSE / 'layout.ts').as_uri()}'; import {{PALETTE}} from '{(HOUSE / 'palette.ts').as_uri()}';"
-      "console.log(JSON.stringify({...l, PALETTE, rise: [...Array(20).keys()].map(l.rise)}))")
-L = json.loads(subprocess.run(['node', '--input-type=module', '-e', js], capture_output=True, text=True, check=True).stdout)
-P, ROOMS, S = L['PALETTE'], {p['id']: p for p in L['PLACES']}, L['STAIRS']
-STOREY, FLOOR, HEIGHT, END = L['STOREY'], L['FLOOR'], L['HEIGHT'], L['WORLD']['to']
-LEFT, RIGHT = L['WALLS']['left'], L['WALLS']['right']
-INK, TIMBER, STONE = P['outline'], P['timber'], P['stone']
-PORCH = LEFT - 260
-
-class Pic:
-    """a picture with its own origin in the world; every call takes world units, ends included"""
+STOREY, FLOOR, HEIGHT, S, END = PLAN['STOREY'], PLAN['FLOOR'], PLAN['HEIGHT'], PLAN['STAIRS'], PLAN['WORLD']['to']
+LEFT, RIGHT, HALL, LAWN = PLAN['WALLS']['left'], PLAN['WALLS']['right'], ROOMS['hall'], 206         # LAWN: the row of the ground floor where grass meets sky
+class Sheet:
+    """a transparent picture with its own origin in the world; `r` takes world units, ends included"""
     def __init__(s, x, y, w, h): s.x, s.y, s.a = x, y, np.zeros((h, w, 4), np.uint8)
-    def R(s, x0, y0, x1, y1, col):
-        a, b, d, e = max(0, x0 - s.x), max(0, y0 - s.y), x1 + 1 - s.x, y1 + 1 - s.y
-        if d > a and e > b: s.a[b:e, a:d] = [*(int(col[i:i + 2], 16) for i in (1, 3, 5)), 255]
-    def box(s, x0, y0, x1, y1, col): s.R(x0, y0, x1, y1, INK); s.R(x0 + 1, y0 + 1, x1 - 1, y1 - 1, col)
-    def save(s, name): Image.fromarray(s.a).save(HOUSE / name, optimize=True); print(name, s.a.shape[1::-1])
+    def r(s, x0, y0, x1, y1, c):
+        a, b = max(0, x0 - s.x), max(0, y0 - s.y); s.a[b:max(b, y1 + 1 - s.y), a:max(a, x1 + 1 - s.x)] = [*rgb(MAT.get(c, c)), 255]
+    def save(s, name): save(s.a, HOUSE / 'art' / name); print(name, s.a.shape[1::-1])
 
-# ---- rooms: rows 0-4 course, 5-19 beam, 20-165 wall, 166-181 skirting, 182-200 floor, 201-206 floor edge
-def beam(pic, x0, x1, y):
-    pic.R(x0, y, x1, y + 4, STONE['main']); pic.R(x0, y + 5, x1, y + 19, TIMBER['main']); pic.R(x0, y + 5, x1, y + 5, TIMBER['light']); pic.R(x0, y + 12, x1, y + 18, TIMBER['dark']); pic.R(x0, y + 19, x1, y + 19, INK)
-def room(p, tones=P['wall']):
-    y, x0, x1 = 0 if p['lane'] == 'upper' else STOREY, p['x'], p['x'] + p['w'] - 1
-    pic = Pic(x0, y, p['w'], STOREY); R = pic.R; beam(pic, x0, x1, y)
-    R(x0, y + 20, x1, y + 165, tones['main']); R(x0, y + 20, x1, y + 37, tones['high']); R(x0, y + 166, x1, y + 181, tones['low']); R(x0, y + 166, x1, y + 166, INK)
-    R(x0, y + 182, x1, y + 200, P['floor']['main']); R(x0, y + 182, x1, y + 187, P['floor']['back']); R(x0, y + 201, x1, y + 206, P['floor']['edge']); R(x0, y + 206, x1, y + 206, INK)
-    return pic
-def post(pic, x, y0, y1): pic.box(x, y0, x + 12, y1, TIMBER['main'])
-def lamp(pic, x, y): pic.box(x - 4, y - 2, x + 5, y + 14, TIMBER['dark']); pic.box(x - 2, y + 1, x + 3, y + 11, P['light']['lamp'])
+# ---- rooms
+def tufts(r, x0, x1, y0, y1, step, seed):
+    """a few blades of grass, far apart"""
+    rng = np.random.default_rng(seed)
+    for y in range(y0, y1, 13):
+        for x in range(x0 + 14 + int(rng.integers(0, step)), x1 - 20, step):
+            x += int(rng.integers(-14, 14))
+            for i, h in ((0, 1), (2, 3), (4, 2)): r(x + i, y - h, x + i, y, 'grassL')
+def empty(p):
+    if p['id'] == 'garden': return garden(p)
+    def back(on=True):
+        q = Pic(p['w']); frame(q, at, p['lane'] == 'ground')
+        if p['id'] == 'study': doorway(q)
+        else: posts(q, True, p['x'] + p['w'] == RIGHT)
+        compose(q, shade=mask(q.w, (12, 20, q.w - 1, 25))); return q
+    at = p['x'] - ROOMS['workshop']['x']; return SimpleNamespace(W=p['w'], AT=at, back=back)
+def garden(p):
+    """lawn and sky up to the study's outer wall; there a porch: the house's floor and foundation run on under a small roof on one post"""
+    def back(on=True):
+        q = Pic(p['w']); q.z = FIX; r, x = q.r, q.w - 46; r(0, 0, q.w, 299, NIGHT); r(0, LAWN, q.w, 299, 'grass'); tufts(r, 0, x, LAWN + 12, 226, 90, 3); tufts(r, 0, q.w, 252, 294, 120, 4)
+        f = Pic(q.w); frame(f, p['x'] - ROOMS['workshop']['x'], True); b = (x - 8, 200, q.w, 300); q.im.paste(f.im.crop(b), b); r(x - 8, 200, x - 8, 256, 'floorEdge')
+        r(x, 144, x + 6, 214, 'wood'); r(x, 144, x + 1, 214, 'woodL'); r(x + 5, 144, x + 6, 214, 'woodM'); r(x - 1, 209, x + 7, 214, 'woodM')
+        for y in range(116, 139): a = x - 12 + (138 - y) // 2; r(a, y, q.w, y, 'sill' if y < 118 else 'floorCut' if (y - 116) % 8 == 0 else 'board')
+        r(x - 12, 139, q.w, 140, 'woodD'); r(x - 4, 141, q.w, 146, 'wood'); r(x - 4, 141, q.w, 141, 'woodL'); r(x - 4, 146, q.w, 146, 'woodD')
+        return q
+    return SimpleNamespace(W=p['w'], AT=p['x'] - ROOMS['workshop']['x'], back=back)
 
-# ---- the flight: 19 risers to the left
-FIRST, T, H, GROUND, RAIL = S['first'], S['tread'], L['rise'], STOREY + FLOOR, 38
-HOLE0, HOLE1 = FIRST - 18 * T + 1, FIRST - 18 * T + 106
-slope = lambda x: round(GROUND - (FIRST - x) * 11 / T)             # through the edges of the treads
-def flight(pic):
-    for x in range(FIRST - 18 * T, FIRST):
-        t = GROUND - H[(FIRST - 1 - x) // T + 1]; low = min(GROUND - 1, slope(x) + 25)
-        pic.R(x, t, x, low, TIMBER['dark']); pic.R(x, slope(x) + 13, x, low, TIMBER['main']); pic.R(x, low, x, low, INK)
-    for i in range(1, 19):
-        x, t = FIRST - T * i, GROUND - H[i]; pic.R(x + T - 1, t, x + T - 1, GROUND - H[i - 1], INK); pic.R(x, t, x + T, t + 2, TIMBER['light']); pic.R(x, t + 3, x + T, t + 3, INK)
-def newel(pic, x, y0, y1): pic.box(x - 1, y0, x + 6, y1, TIMBER['main']); pic.box(x - 2, y0 - 1, x + 7, y0 + 4, TIMBER['light'])
-def slope_rail(pic):
-    for i in range(2, 18, 2): x = FIRST - T * i + 4; pic.R(x, slope(x) - RAIL, x + 1, GROUND - H[i] - 1, TIMBER['main'])
-    for x in range(HOLE0 + 5, FIRST + 1): y = slope(x) - RAIL; pic.R(x, y - 1, x, y + 5, INK); pic.R(x, y, x, y + 4, TIMBER['light'])
-    newel(pic, FIRST, slope(FIRST) - RAIL - 7, GROUND - 1)
-def landing_rail(pic):
-    for x in range(HOLE0 + 14, HOLE1 - 6, 10): pic.R(x, FLOOR - RAIL, x + 1, FLOOR - 1, TIMBER['main'])
-    pic.box(HOLE0, FLOOR - RAIL - 1, HOLE1, FLOOR - RAIL + 5, TIMBER['light']); pic.box(HOLE0, FLOOR - 4, HOLE1, FLOOR - 1, TIMBER['main'])
-    newel(pic, HOLE0, FLOOR - RAIL - 7, FLOOR - 1); newel(pic, HOLE1 - 4, FLOOR - RAIL - 7, FLOOR - 1)
-def over(a, b): k = b[..., 3] > 0; a[k] = b[k]
+# ---- the flight and its rails; both pictures lie over the hall and the landing and begin at the hall's corner on the upper floor
+T, R, N, GROUND = S['tread'], S['riser'], S['treads'], STOREY + FLOOR - 1                    # GROUND: the row his soles stand on
+edge = lambda n: S['start'] - T * n - 4                                                      # left end of tread n
+slope = lambda x: GROUND - round((S['start'] - x) * R / T)                                   # through the middles of the treads
+HOLE = HALL['x'] + 12, HALL['x'] + 120                                                       # the stair well, wide enough for his head
+def rail(p, x, y): p.r(x, y, x, y, 'woodL'); p.r(x, y + 1, x, y + 2, 'wood'); p.r(x, y + 3, x, y + 3, 'woodD')
+def newel(p, x, y0, y1): p.r(x, y0, x + 5, y1, 'wood'); p.r(x, y0, x + 1, y1, 'woodL'); p.r(x + 4, y0, x + 5, y1, 'woodM'); p.r(x - 1, y0, x + 6, y0 + 2, 'woodL')
 def stairs():
-    hall, landing = room(ROOMS['hall']), room(ROOMS['landing']); x, w = ROOMS['hall']['x'], ROOMS['hall']['w']
-    lamp(hall, x + 133, STOREY + 56); lamp(landing, x + 86, 76)
-    top = hall.a[:20].copy(); flight(hall); hall.a[:20] = top      # the ceiling runs in front of the flight
-    landing.R(HOLE0, 182, HOLE1, FLOOR - 1, INK)
-    # what hides him while he climbs: the rails, the upper floor from its lane down, the ceiling under it
-    front = Pic(x, 0, w, STOREY * 2); slope_rail(front); front.a[FLOOR:STOREY + 20] = 0; landing_rail(front)
-    over(landing.a, front.a[:STOREY]); over(hall.a, front.a[STOREY:])
-    front.a[FLOOR:STOREY] = landing.a[FLOOR:]; front.a[STOREY:STOREY + 20] = top
-    hall.save('rooms/hall/shell.png'); landing.save('rooms/landing/shell.png'); front.save('art/stairs-front.png')
+    back, front = (Sheet(HALL['x'], 0, HALL['w'], STOREY * 2) for _ in range(2)); r = back.r
+    a, b = HOLE; r(a, FLOOR, b, STOREY + 19, RAMP['wall'][0]); r(a, FLOOR, b, FLOOR + 1, 'floorEdge'); r(a, FLOOR + 2, b, FLOOR + 6, 'floorCut'); r(a, FLOOR + 7, b, FLOOR + 8, 'void')  # the well: a cut in the floor in front of where he walks; the hall's wall goes on behind it
+    r(b + 1, FLOOR, b + 1, STOREY + 5, 'floorEdge'); r(HOLE[1] + 1, STOREY + 6, HOLE[1] + 3, STOREY + 19, 'woodM'); r(HOLE[1] + 1, STOREY + 6, HOLE[1] + 1, STOREY + 19, 'woodL')
+    for x in range(edge(N - 1), edge(0)):
+        n = (S['start'] + 4 - x) // T; y = GROUND + 1 - R * n; low = min(GROUND + 1, slope(x) + 24)
+        r(x, y, x, low, 'woodM'); r(x, max(y, low - 3), x, low, 'woodD'); r(x, y, x, y + 1, 'woodL'); r(x, y + 2, x, y + 2, 'woodD')
+    for n in range(1, N): x = edge(n) + T - 1; r(x, GROUND + 1 - R * n, x, GROUND - R * (n - 1), 'woodD')
+    back.a[:FLOOR] = 0; back.a[:STOREY - 9, :a - HALL['x']] = 0                                # the post beside the well stands in front of the last step
+    for n in range(2, N - 2, 2): x = S['start'] - T * n; front.r(x, slope(x) - 28, x + 1, GROUND - R * n, 'woodM')
+    for x in range(HOLE[0], edge(0) + 2): rail(front, x, slope(x) - 30)
+    newel(front, edge(0), slope(edge(0)) - 34, GROUND)
+    for x in range(HOLE[0] + 28, HOLE[1] - 6, 12): front.r(x, FLOOR - 30, x + 1, FLOOR - 1, 'woodM')
+    for x in range(HOLE[0], HOLE[1]): rail(front, x, FLOOR - 32)
+    newel(front, HOLE[1] - 5, FLOOR - 36, FLOOR - 1)                                         # at the other end both rails run into the house's post
+    back.save('stairs.png'); front.save('stairs-front.png')
 
-# ---- garden: open sky, so transparent there; porch beam, posts, front wall, paving, the doorway through the outer wall
-def garden():
-    y, wx = STOREY, LEFT - 95; pic = Pic(0, y, LEFT, STOREY)
-    pic.a[:, wx:] = room({'x': wx, 'w': LEFT - wx, 'lane': 'ground'}).a
-    beam(pic, PORCH - 5, LEFT - 1, y)
-    pic.R(PORCH, y + 182, LEFT - 1, y + 206, STONE['main']); pic.R(PORCH, y + 182, LEFT - 1, y + 182, STONE['joint']); pic.R(PORCH, y + 201, LEFT - 1, y + 206, STONE['light']); pic.R(PORCH, y + 206, LEFT - 1, y + 206, INK)
-    for x in (PORCH + 8, wx - 12): post(pic, x, y + 20, y + 186)
-    post(pic, LEFT - 13, y + 20, y + 93); pic.box(LEFT - 17, y + 93, LEFT - 1, y + 99, TIMBER['light']); pic.R(LEFT - 13, y + 100, LEFT - 1, y + 186, TIMBER['dark'])
-    pic.save('rooms/garden/shell.png')
-
-# ---- night, ground, roof, outer walls
-SKY, ROOF = 420, 100                                              # rows of the two pictures above the house, as in draw.ts
-def night():
-    pic = Pic(0, -SKY, END, SKY + HEIGHT + 180); R = pic.R; r = np.random.default_rng(12)
-    R(0, -SKY, END, HEIGHT + 180, P['night']['sky'])
-    for _ in range(140): x, y = int(r.integers(6, END - 6)), int(r.integers(-SKY + 8, 190)); R(x, y, x, y, P['night']['star'])
-    x = -4
-    while x < END:
-        w, t = int(r.integers(18, 36)), int(r.integers(26, 84)); R(x, 330 - t, x + w - 1, 380, P['night']['town'])
-        for wx in range(x + 5, x + w - 5, 8):
-            for wy in range(337 - t, 318, 10):
-                if r.random() < .2: R(wx, wy, wx + 2, wy + 3, P['night']['window'])
-        x += w
-    R(0, 330, END, 400, P['night']['trees']); R(0, STOREY + 170, END, HEIGHT + 180, P['garden']['grass'])
-    R(PORCH, STOREY * 2, RIGHT + 4, HEIGHT - 1, STONE['main'])
-    for k, y in enumerate((STOREY * 2, STOREY * 2 + 9)):
-        R(PORCH, y + 8, RIGHT + 4, y + 8, STONE['joint'])
-        for x in range(PORCH + k * 9, RIGHT + 5, 18): R(x, y, x, y + 8, STONE['joint'])
-    R(END - 38, STOREY + 160, END - 6, STOREY + 192, P['garden']['bush']); R(END - 33, STOREY + 153, END - 11, STOREY + 160, P['garden']['bush'])
-    pic.save('art/night.png')
-def tiles(pic, y0, y1, left, right):
-    for y in range(y0, y1 + 1):
-        k = (y - y0) // 6; pic.R(left(y), y, right(y), y, P['roof']['joint' if (y - y0) % 6 == 5 else 'main'])
-        for x in range(left(y) // 16 * 16 + k % 2 * 8, right(y), 16):
-            if x > left(y): pic.R(x, y, x, y, P['roof']['joint'])
-        pic.R(left(y) - 2, y, left(y) - 1, y, INK); pic.R(right(y) + 1, y, right(y) + 2, y, INK)
-    pic.R(left(y0) - 2, y0 - 1, right(y0) + 2, y0 - 1, INK)
+# ---- roof, night, lawn
+SKY, ROOF = 420, 100                                                                         # rows of the two pictures above the house, as in draw.ts
 def roof():
-    pic = Pic(0, -ROOF, END, ROOF + STOREY * 2)
-    pic.box(RIGHT - 118, -86, RIGHT - 88, -40, P['chimney']['main']); pic.box(RIGHT - 122, -92, RIGHT - 84, -83, P['chimney']['cap'])
-    left = lambda y: LEFT - 20 + (-1 - y) * 3 // 2; tiles(pic, -60, -1, left, lambda y: LEFT + RIGHT - left(y)); pic.box(LEFT - 22, 0, RIGHT + 21, 5, TIMBER['light'])
-    # the posts between the rooms either side of the stairs, and the outer walls, over the rooms' pictures
-    for y in (0, STOREY):
-        for x in (ROOMS['hall']['x'] - 17, ROOMS['hall']['x'] + 183): post(pic, x, y + 12, y + 166)
-        post(pic, RIGHT - 13, y + 12, y + FLOOR - 1)
-    post(pic, LEFT - 13, 5, STOREY - 1)
-    eave = lambda y: PORCH - 10 + (STOREY - 1 - y) * 3 // 2; tiles(pic, STOREY - 42, STOREY - 1, eave, lambda y: LEFT - 16); pic.box(PORCH - 12, STOREY, LEFT - 1, STOREY + 5, TIMBER['light'])
-    pic.save('art/roof.png')
-
+    p = Sheet(0, -ROOF, END, ROOF + 6); r = p.r; x = RIGHT - 150; top, slant = -78, lambda y: (y - 3) // -2
+    r(x, -98, x + 25, -60, 'plum'); r(x + 20, -98, x + 25, -60, '#443139'); r(x - 3, -98, x + 28, -94, 'slateL'); r(x - 3, -93, x + 28, -93, 'floorCut')
+    for y in range(top, 4):
+        a, b = LEFT - 16 + slant(y), RIGHT + 15 - slant(y); r(a, y, b, y, 'sill' if y < top + 2 else 'floorCut' if (y - top) % 12 == 0 else 'board')
+    r(LEFT - 16, 4, RIGHT + 15, 5, 'woodD'); p.save('roof.png')
+CITY = [(12, 22), (10, 30), (14, 18), (12, 34), (10, 24), (16, 28)]                          # width and height of the houses in the home page's window
+def night():
+    p = Sheet(0, -SKY, END, SKY + HEIGHT + 180); r = p.r; rng = np.random.default_rng(5); ground = STOREY + LAWN; r(0, -SKY, END, HEIGHT + 180, 'sky')
+    for _ in range(46):
+        x, y = int(rng.integers(6, END - 6)), int(rng.integers(-SKY + 10, ground - 150)); r(x, y, x, y, 'moonDim')
+    mx, my = 1316, -164                                                                      # the moon stands upper right, as in the workshop's window
+    for y, w in enumerate((3, 5, 7, 8, 8, 9, 9, 10, 10, 10, 10, 10, 10, 9, 9, 8, 8, 7, 5, 3)): r(mx - w, my + y, mx - 1 + w, my + y, 'moon')
+    for a, b, c, d in ((-6, 6, -3, 9), (2, 12, 4, 14), (3, 5, 4, 6)): r(mx + a, my + b, mx + c, my + d, 'moonDim')
+    x, k = -20, 0
+    while x < END:
+        w, h = (3 * v for v in CITY[k * 5 % 6 if k // 6 % 2 else k % 6]); r(x, ground - h, x + w - 1, ground, 'city')
+        for wx in range(x + 6, x + w - 6, 9):
+            for wy in range(ground - h + 8, ground - 12, 12):
+                if rng.random() < .3: r(wx, wy, wx + 1, wy + 2, 'cityLight' if rng.random() < .55 else 'cityDim')
+        x += w; k += 1
+    r(0, ground, END, HEIGHT + 180, 'grass'); tufts(r, RIGHT + 4, END, ground + 20, HEIGHT, 60, 6); p.save('night.png')
 if __name__ == '__main__':
-    stairs(); garden(); night(); roof()
-    for n in ('study', 'workshop', 'gallery'): room(ROOMS[n]).save(f'rooms/{n}/shell.png')
-    room(ROOMS['library'], P['libraryWall']).save('rooms/library/shell.png')
+    here = Path(__file__).parent
+    for n, p in ROOMS.items():
+        if not (here / f'{n}.py').exists(): export(n, empty(p))
+    stairs(); roof(); night()
+    (HOUSE / 'art' / 'colours.json').write_text(json.dumps({k: MAT[k] for k in ('sky', 'grass', 'glow', 'data', 'data2')}) + '\n', 'utf8', newline='\n')

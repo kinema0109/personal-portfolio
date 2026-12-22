@@ -1,5 +1,6 @@
 /* The walkable house (house.html). Only what the house needs. */
-.house { position: fixed; inset: 0; overflow: clip; background: var(--sky); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+/* Its interface colours stand here; the colours of the art are in scripts/house/hand.py. */
+.house { --text: #eadfc3; --ground: #161a2b; --border: #56658a; --key: #1a1208; --paper: #eadfc3; --pen: #1f2640; --sk-panel: var(--ground); --sk-line: var(--border); --sk-text: var(--text); position: fixed; inset: 0; overflow: clip; background: var(--ground); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
 .house canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
 .house-things { position: absolute; left: 0; top: 0; width: 0; height: 0; }
 .house-thing { position: absolute; padding: 0; background: none; border: 0; cursor: pointer; touch-action: manipulation; }

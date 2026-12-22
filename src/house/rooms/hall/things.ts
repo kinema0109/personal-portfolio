@@ -1,6 +1,6 @@
 import type { RoomThing } from '../../world.ts'
 
-/** The lower half of the flight. The flight itself is part of the shell. */
+/** The lower half of the flight. */
 export const things: readonly RoomThing[] = [
-  { id: 'upstairs', label: 'Upstairs', box: [96, 88, 82, 97], at: 191, face: -1, go: 'upper' },
+  { id: 'upstairs', label: 'Upstairs', box: [112, 100, 110, 131], at: 236, face: -1, go: 'upper' },
 ]

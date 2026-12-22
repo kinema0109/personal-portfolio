@@ -24,7 +24,9 @@ export const contact = () => site.contact.flatMap(({ id, kind, value }) => (valu
 /** A thing by what its label says before the colon. */
 export function find_thing({ name }: { name: string }) {
   const s = SPOTS.find((q) => q.label.split(':')[0].toLowerCase() === name.toLowerCase())
-  return s ? { id: s.id, at: s.at, lane: s.lane, room: place(s.room).name } : null
+  if (!s) return null
+  const { name: room, lane: floor } = place(s.room)
+  return { id: s.id, at: s.at, lane: s.lane, room, floor }
 }
 
 export type Call =
@@ -62,7 +64,7 @@ export function sum(r: Result): { line: string; short: string } {
     case 'list_skills': return same(count(r.found.length, 'skill'))
     case 'get_cv': return same(en.ui.topbar.cv)
     case 'contact': return same(r.found.map((c) => c.name).join(', '))
-    case 'find_thing': return same(r.found ? `${r.found.room}, ${r.found.lane} floor` : count(0, 'thing'))
+    case 'find_thing': return same(r.found ? `${r.found.room}, ${r.found.floor} floor` : count(0, 'thing'))
   }
 }
 

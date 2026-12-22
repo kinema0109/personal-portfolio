@@ -1,6 +1,6 @@
 """Every frame of Tho, cut and assembled from the approved standing figure (THO in figures.py). His head is never redrawn: it only
 moves with the body. Writes src/house/art/tho.png, tho.json and climb.png: py scripts/house/tho.py
-tho.png holds the frames four times, one below the other: as he is, with every colour at lamp level 1 and 2, and for a room whose lamp is off.
+Both pictures hold their frames four times, one below the other: as he is, with every colour at lamp level 1 and 2, and for a room whose lamp is off.
 The page takes the lit edge from the second and third (src/house/draw.ts). climb.png has one frame per unit of floor: 18 columns, rows 0-2 up, 3-5 down, six groups of
 nine: first tread, second, any even one, any odd one, last tread, upper floor. Row 6 has the same twelve groups standing still, both shoes down."""
 import json
@@ -136,7 +136,7 @@ def climb(n, up, still=False):
     return body(merge((one(False), 0), (one(True), 0)), 2 if still else int((s % 2) * 4 + 6) % 8, 1)
 GROUPS = [0, 1, 2, 3, TREADS - 1, TREADS]
 
-def rgba(g, tone=lambda c: c):
+def rgba(g, tone):
     a = np.zeros((*g.shape, 4), np.uint8)
     for k, v in THO_PAL.items(): a[g == k] = [*(rgb(v) if v == OUTLINE else tone(rgb(v))), 255]
     return a
@@ -145,8 +145,8 @@ if __name__ == '__main__':
     TONES = lambda c: c, lambda c: lit(c, 1), lambda c: lit(c, 2), dim
     Image.fromarray(np.vstack([np.hstack([rgba(g[:SOLES], t) for g in FRAMES.values()]) for t in TONES])).save(art / 'tho.png', optimize=True)
     (art / 'tho.json').write_text(json.dumps({k: [i * CW, 0, CW, SOLES] for i, k in enumerate(FRAMES)}) + '\n', 'utf8', newline='\n')
-    big = np.zeros((7 * CH, 18 * CW, 4), np.uint8)
+    big = np.full((7 * CH, 18 * CW), '.')
     for r, up in enumerate((True, False)):
-        for i in range(54): y, x = (r * 3 + i // 18) * CH, i % 18 * CW; big[y:y + CH, x:x + CW] = rgba(climb(GROUPS[i // 9] * TREAD + i % 9, up))
-        for i, t in enumerate(GROUPS): x = (r * 6 + i) * CW; big[6 * CH:, x:x + CW] = rgba(climb(t * TREAD, up, True))
-    Image.fromarray(big).save(art / 'climb.png', optimize=True); print(n, 'frames, 120 on the stairs')
+        for i in range(54): y, x = (r * 3 + i // 18) * CH, i % 18 * CW; big[y:y + CH, x:x + CW] = climb(GROUPS[i // 9] * TREAD + i % 9, up)
+        for i, t in enumerate(GROUPS): x = (r * 6 + i) * CW; big[6 * CH:, x:x + CW] = climb(t * TREAD, up, True)
+    Image.fromarray(np.vstack([rgba(big, t) for t in TONES])).save(art / 'climb.png', optimize=True); print(n, 'frames, 120 on the stairs')

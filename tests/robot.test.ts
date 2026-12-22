@@ -61,11 +61,13 @@ test('an unknown name gives an empty result, never an exception', () => {
 test('every thing is found by its name, and what it opens exists', () => {
   for (const s of SPOTS) {
     const name = s.label.split(':')[0]
-    assert.equal(find_thing({ name })?.id, s.id, name)
-    if (!s.opens || ['projects', 'robot', 'xray'].includes(s.opens)) continue
-    const id = s.opens as CaseId
-    assert.ok(s.label.endsWith(`: ${open_case({ id })!.title}`), s.label)
-    assert.equal(en.story[id].length, CASES[id].focus.length, `${id} has lines for every step`)
+    // Several rooms have a lamp, and a shelf and a branch can stand for one project: the first one is found.
+    assert.equal(find_thing({ name })?.id, SPOTS.find((q) => q.label.split(':')[0] === name)!.id, name)
+    const page = pageOf(s)
+    if (page?.kind === 'project') assert.ok(s.label.endsWith(PROJECTS.find((p) => p.id === page.id)!.name), s.label)
+    if (page?.kind !== 'case') continue
+    assert.ok(s.label.endsWith(`: ${open_case(page)!.title}`), s.label)
+    assert.equal(en.story[page.id].length, CASES[page.id].focus.length, `${page.id} has lines for every step`)
   }
 })
 

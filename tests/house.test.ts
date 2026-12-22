@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { abovePanel, aimX, aimY, ALL, fit, inRow, panelRoom } from '../src/house/camera.ts'
-import { climbed, FLOOR, PLACES, rise, STAIRS, stairY, STOREY, top, WALK, type Lane } from '../src/house/layout.ts'
+import { climbed, FLOOR, PLACES, rise, STAIRS, stairY, STOREY, top, WALK, WALLS, type Lane } from '../src/house/layout.ts'
 import { climb, climbPose, goUse, HIP, isOn, lean, lightOn, nearest, newWorld, rowOf, SPOTS, START, step, STRIDE, treads, walkPose, walkTo, type World } from '../src/house/world.ts'
 
 /** Every step of every test: inside the house, on a floor or on the stairs, and no jump. */
@@ -86,6 +86,51 @@ test('he reaches and uses every thing from the far ends of both floors', () => {
   }
 })
 
+const onStairs = SPOTS.filter((s) => s.lane === 'stairs')
+/** He has used it and stands on its step, both shoes on treads. */
+function usedThere(w: World, s: (typeof SPOTS)[number]) {
+  until(w, () => w.reacted[s.id] !== undefined)
+  assert.deepEqual([w.mode, w.x, w.lane, w.face], ['use', s.at, 'stairs', s.face], s.id)
+  assert.equal((STOREY + FLOOR - rowOf(w)) % STAIRS.riser, 0, `${s.id} is used between two treads`)
+  assert.ok(climbPose(w.x, w.face, true)! >= 108)
+  run(w, 800)
+  assert.deepEqual([w.mode, w.x, nearest(w)], ['stand', s.at, s.id])
+}
+
+test('what hangs along the stairs is used from its own step, from above and from below, by tap and by keys', () => {
+  assert.ok(onStairs.length >= 8)
+  assert.equal(new Set(onStairs.map((s) => s.at)).size, onStairs.length, 'two things share a step')
+  for (const s of onStairs) for (const lane of ['ground', 'upper'] as const) {
+    // A tap, and Enter after Tab, both go there from wherever he is.
+    const w = newWorld()
+    w.lane = lane; w.x = middle(lane === 'ground' ? 'workshop' : 'gallery').x
+    goUse(w, s.id); usedThere(w, s)
+    // The arrow is held and let go just before the step, then Enter uses what the label names.
+    const k = newWorld(), up = lane === 'ground'
+    k.lane = 'stairs'; k.x = up ? STAIRS.foot : STAIRS.top
+    until(k, () => Math.abs(k.x - s.at) < STAIRS.tread - 1, up ? -1 : 1)
+    assert.equal(nearest(k), null, 'no label while he climbs')
+    until(k, () => k.mode === 'stand')
+    assert.equal(k.x, s.at)
+    assert.equal(nearest(k), s.id)
+    goUse(k, nearest(k)!); usedThere(k, s)
+  }
+})
+
+test('a change of mind on the way to a thing on the stairs', () => {
+  for (const from of ['ground', 'upper'] as const) for (const s of onStairs) for (let after = 0; after < 6000; after += 470) for (const how of ['other', 'floor', 'keys', 'arrow']) {
+    const w = newWorld(), other = onStairs[(onStairs.indexOf(s) + 4) % onStairs.length]
+    w.lane = from; w.x = from === 'ground' ? STAIRS.foot : STAIRS.top
+    goUse(w, s.id); run(w, after)
+    const before = w.used[s.id] ?? 0
+    if (how === 'other') { goUse(w, other.id); usedThere(w, other) }
+    else if (how === 'arrow') { const back = from === 'ground' ? 1 : -1; tick(w, back); until(w, () => w.lane === from, back) }
+    else { if (how === 'keys') climb(w, from); else walkTo(w, middle('workshop').x, from); until(w, () => !w.goal && w.mode === 'stand'); assert.equal(w.lane, from) }
+    assert.ok((w.used[s.id] ?? 0) - before <= 1, `${s.id} used again`)
+    assert.equal(w.due, null)
+  }
+})
+
 test('the ends of each floor stop him, held key or tap', () => {
   for (const lane of ['ground', 'upper'] as const) for (const push of [1, -1] as const) {
     const w = newWorld(), end = push > 0 ? WALK[lane].max : WALK[lane].min
@@ -115,12 +160,15 @@ test('every thing can be the one Enter uses, and stands inside its own room', ()
   const seen = new Set<string | null>()
   const w = newWorld()
   for (const lane of ['ground', 'upper'] as const) { w.lane = lane; for (let x = WALK[lane].min; x <= WALK[lane].max; x++) { w.x = x; seen.add(nearest(w)) } }
+  w.lane = 'stairs'
+  for (let n = 1; n < STAIRS.treads; n++) { w.x = STAIRS.start - STAIRS.tread * n; seen.add(nearest(w)) }
   assert.equal(new Set(SPOTS.map((s) => s.id)).size, SPOTS.length)
   for (const s of SPOTS) {
     const p = PLACES.find((q) => q.id === s.room)!
     assert.ok(seen.has(s.id), s.id)
     assert.ok(s.box[0] >= p.x && s.box[0] + s.box[2] <= p.x + p.w && s.box[1] >= top(p.lane) && s.box[1] + s.box[3] <= top(p.lane) + STOREY, `${s.id} leaves the ${p.name}`)
-    assert.ok(s.at >= WALK[s.lane].min && s.at <= WALK[s.lane].max, `${s.id} is used from outside`)
+    const [a, b] = s.lane === 'stairs' ? [STAIRS.top + 1, STAIRS.foot - 1] : [WALK[s.lane].min, WALK[s.lane].max]
+    assert.ok(s.at >= a && s.at <= b, `${s.id} is used from outside`)
   }
 })
 
@@ -164,6 +212,15 @@ test('on the stairs one or two treads carry him, right under him', () => {
 /** Width, height, device pixels per CSS pixel. */
 const SCREENS = [[1440, 900, 1], [1920, 1080, 1], [1440, 900, 2], [768, 1024, 2], [390, 844, 3], [844, 390, 3]] as const
 
+test('near by the view never goes past the outer wall on the right', () => {
+  for (const [w, h, dpr] of SCREENS) for (const still of [false, true]) {
+    const size = fit(w, h, dpr, false)
+    assert.equal(aimX(WALK.ground.max, size, still) + size.w, WALLS.right, `${w}x${h}@${dpr}`)
+    // And wherever he stands, there is something to see on both sides of him.
+    for (let x = WALK.ground.min; x <= WALK.ground.max; x += 3) { const left = aimX(x, size, still), room = Math.min(x, WALLS.right - x, 40); assert.ok(left >= 0 && x - left >= room && left + size.w - x >= room, `${w}: at the edge of the screen at ${x}`) }
+  }
+})
+
 test('the whole house is on every screen, both ends and both floors, until he walks out into the garden', () => {
   for (const [w, h, dpr] of SCREENS) for (const still of [false, true]) {
     const size = fit(w, h, dpr, true), name = `${w}x${h}@${dpr}`
@@ -175,7 +232,10 @@ test('the whole house is on every screen, both ends and both floors, until he wa
     const out = aimX(WALK.ground.min, size, still)
     assert.ok(out <= WALK.ground.min && out + w / size.scale > WALK.ground.min, `${name}: he is off screen in the garden`)
     const px = size.scale * dpr
-    if (size.k === 1 && px >= 1) assert.ok(Math.abs(px - Math.round(px)) < 1e-9, `${name}: ${px} px a unit`)
+    // Sharp where whole pixels fill the screen to 85 %, else as large as it fits.
+    const fits = Math.min((w * dpr) / (ALL.right - ALL.left), (h * dpr) / (ALL.bottom - ALL.top))
+    if (size.k === 1 && px >= 1) assert.ok(Number.isInteger(px) && px / fits >= 0.85, `${name}: ${px} px a unit`)
+    else assert.ok(Math.abs(px - fits) < 1e-9 && size.k >= px, `${name}: ${px} px a unit`)
     assert.equal(size.map, size.scale < 0.75)
   }
   assert.deepEqual(SCREENS.map(([w, h, dpr]) => fit(w, h, dpr, true).map), [false, false, false, true, true, true])

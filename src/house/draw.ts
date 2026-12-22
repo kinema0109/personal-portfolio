@@ -9,7 +9,7 @@ import tho from './art/tho.json'
 import { climbed, FLOOR, HEIGHT, place, PLACES, rise, STAIRS, STOREY, top, WORLD, type Place, type RoomId } from './layout.ts'
 import type { Drawer } from './robot.ts'
 import { LOOKS } from './rooms/looks'
-import { climbPose, cone, HIP, isOn, lean, lightOn, rowOf, treads, walkPose, type Lamp, type World } from './world.ts'
+import { climbPose, HIP, isOn, lean, lightOn, rowOf, treads, walkPose, type Lamp, type World } from './world.ts'
 
 /**
  * Draws the house on a canvas of one pixel per scene unit; CSS enlarges it in whole device pixels, so nothing in it can
@@ -31,6 +31,8 @@ export interface Look {
   leads?: readonly number[][]
   /** Places the sprites, every frame. */
   draw?(pen: Pen): void
+  /** What flies in front of him, over the edge of the room too. */
+  over?(pen: Pen): void
   /** The X-ray: what is running, drawn in its own colours on top of the finished blueprint. The leads come by themselves. */
   running?(pen: Pen): void
 }
@@ -50,6 +52,9 @@ export interface Pen {
   /** Ms since a thing was last used, Infinity if it never was; `answer` is the same for movements, so never with reduced motion. */
   since(id: string): number
   answer(id: string): number
+  /** The middle of his chest, counted from this room's corner; and a warm flash over him, as strong as `alpha`. */
+  man: { x: number; y: number }
+  warm(alpha: number): void
   put(sprite: string, dx?: number, dy?: number): void
   /** Adds the sprite's colours to what is there already: light. */
   add(sprite: string, dx?: number, dy?: number): void
@@ -64,13 +69,11 @@ interface Loaded {
   piece: Picture; light?: Picture; atlas?: Picture; halo?: Picture
   /** The rows under his soles a step darker, with the lamp off and on. */
   shade: Picture[]
-  /** The lit edges of his frames, see `edges`. */
-  edges?: Picture
   /** The data leads, hidden parts too, as the X-ray shows them. */
   leads?: Picture
 }
 /** Everything the house is drawn with. A room whose pictures did not load is missing. */
-interface Set { night: Picture; roof: Picture; stairs: Picture; steps: Picture; rails: Picture; tho: Picture; climb: Picture; rooms: Partial<Record<RoomId, Loaded>>; sky: string; grass: string }
+interface Set { night: Picture; roof: Picture; stairs: Picture; steps: Picture; rails: Picture; tho: Picture; climb: Picture; /** Both of him as flat silhouettes. */ flash: { tho: Picture; climb: Picture }; rooms: Partial<Record<RoomId, Loaded>>; sky: string; grass: string }
 /** The house, and the same as a blueprint. */
 export interface Art { plain: Set; blue: Set; loaded: number }
 
@@ -78,10 +81,11 @@ export interface Art { plain: Set; blue: Set; loaded: number }
 const FOOT = 24
 const SOLE = 73
 const CELL = 52
-const CLIMB = { h: 88, across: 18 }
-const FRAMES = Object.keys(tho).length
-/** Where tho.png holds him for a room without its lamp, see scripts/house/tho.py. */
-const DARK = SOLE * 3
+const CLIMB = { h: 88, across: 18, down: 7 }
+/** tho.png and climb.png hold him four times, see scripts/house/tho.py: 1 and 2 in the light levels, 3 for a room without its lamp. */
+const DARK = 3
+/** Rows from his soles up to his chest. */
+const CHEST = 40
 /** Rows of the night picture above the house, and of the roof picture. */
 const SKY = 420
 const ROOF = 100
@@ -120,64 +124,67 @@ const blueHex = (h: string) => { const v = parseInt(h.slice(1), 16); return `#${
 function blueprint(img: Picture) {
   const [c, g] = sheet(img.width, img.height)
   g.drawImage(img, 0, 0)
-  const d = g.getImageData(0, 0, c.width, c.height), p = d.data
-  for (let i = 0; i < p.length; i += 4) {
-    if (p[i + 3] === 0) continue
-    const v = blueOf(p[i], p[i + 1], p[i + 2])
-    p[i] = v >> 16; p[i + 1] = (v >> 8) & 255; p[i + 2] = v & 255
+  // Whole pixels at once, and every colour worked out only the first time: the pictures have few colours and millions of pixels.
+  const d = g.getImageData(0, 0, c.width, c.height), p = new Uint32Array(d.data.buffer), known = new Map<number, number>()
+  for (let i = 0; i < p.length; i++) {
+    const v = p[i]
+    if (v === 0) continue
+    let to = known.get(v)
+    if (to === undefined) {
+      const b = blueOf(v & 255, (v >> 8) & 255, (v >> 16) & 255)
+      known.set(v, to = ((v & 0xff000000) | ((b & 255) << 16) | (b & 0xff00) | (b >> 16)) >>> 0)
+    }
+    p[i] = to
   }
   g.putImageData(d, 0, 0)
   return c
 }
 
 /**
- * The lamp's light on him, worked out once: for every frame and every few units between him and the bulb, the pixels of his
- * edge that face it, in the colours of light level 1 or 2 (tho.png holds him in both). The rule is `figure` in
- * scripts/house/hand.py. Distances count the way he faces, so the mirrored drawing is lit on the right side too.
+ * The lamp's light on him: the pixels of his edge that face the bulb, in the colours of light level 1 or 2 (his pictures hold him in both).
+ * The rule is `figure` in scripts/house/hand.py. Distances count the way he faces, so the mirrored drawing is lit on the right side too.
  */
 /** How deep the light reaches in from his outline, which is up to two pixels wide. */
 const REACH = 5
+/** On a floor the edge changes with every so many units, so that it does not flicker as he walks. */
 const EVERY = 6
-const spread = (lamp: Lamp) => Math.ceil(cone(lamp) / EVERY)
-function edges(img: Picture, lamp: Lamp) {
-  const w = FRAMES * CELL, n = spread(lamp)
-  const [, from] = sheet(w, SOLE * 3)
-  from.drawImage(img, 0, 0)
-  const src = from.getImageData(0, 0, w, SOLE * 3).data
-  const [c, g] = sheet(w, SOLE * (2 * n + 1))
-  const out = g.createImageData(c.width, c.height)
-  for (let step = -n; step <= n; step++) {
-    const level = lightOn(lamp, step * EVERY)
-    if (level === 0) continue
-    for (let row = 0; row < SOLE; row++) {
-      const vy = lamp.y - (FLOOR - SOLE) - row
-      if (vy >= 0) continue
-      for (let x = 0; x < w; x++) {
-        if (src[(row * w + x) * 4 + 3] === 0) continue
-        const cell = Math.floor(x / CELL) * CELL, vx = step * EVERY - (x - cell - FOOT)
-        if (Math.abs(vx) >= lamp.open * -vy + 6) continue
-        const far = Math.hypot(vx, vy) + 0.1
-        for (let k = 1; k <= REACH; k++) {
-          const u = x + Math.round((vx / far) * k), v = row + Math.round((vy / far) * k)
-          if (v >= 0 && u >= cell && u < cell + CELL && src[(v * w + u) * 4 + 3] !== 0) continue
-          const a = ((row + SOLE * level) * w + x) * 4, b = (((step + n) * SOLE + row) * w + x) * 4
-          for (let i = 0; i < 4; i++) out.data[b + i] = src[a + i]
-          break
-        }
-      }
+const [, cell] = sheet(CELL, CLIMB.h * 2)
+/** Worked out when he has another frame or place; the last one is kept, for each of the pictures. */
+const edges = new WeakMap<Picture, { key: string; sheet: HTMLCanvasElement }>()
+/** `him`: his frame; the bulb is `dx` units ahead of him and `dy` rows below his cell's top. */
+function edge({ img, ax, ay, h, copy }: { img: Picture; ax: number; ay: number; h: number; copy: number }, level: 1 | 2, open: number, dx: number, dy: number) {
+  const key = [ax, ay, level, open, dx, dy].join(), kept = edges.get(img)
+  if (kept?.key === key) return kept.sheet
+  // The frame as he is, and below it in this light.
+  cell.clearRect(0, 0, CELL, h * 2)
+  for (const n of [0, 1]) cell.drawImage(img, ax, ay + copy * level * n, CELL, h, 0, h * n, CELL, h)
+  const px = new Uint32Array(cell.getImageData(0, 0, CELL, h * 2).data.buffer), out = cell.createImageData(CELL, CLIMB.h), to = new Uint32Array(out.data.buffer)
+  for (let row = Math.max(0, Math.floor(dy) + 1); row < h; row++) for (let x = 0; x < CELL; x++) {
+    const at = row * CELL + x
+    if (px[at] === 0) continue
+    const vx = dx - (x - FOOT), vy = dy - row
+    if (Math.abs(vx) >= open * -vy + 6) continue
+    const far = Math.hypot(vx, vy) + 0.1
+    for (let k = 1; k <= REACH; k++) {
+      const u = x + Math.round((vx / far) * k), v = row + Math.round((vy / far) * k)
+      if (v >= 0 && u >= 0 && u < CELL && px[v * CELL + u] !== 0) continue
+      to[at] = px[at + h * CELL]
+      break
     }
   }
-  g.putImageData(out, 0, 0)
+  const c = kept?.sheet ?? sheet(CELL, CLIMB.h)[0]
+  c.getContext('2d')!.putImageData(out, 0, 0)
+  edges.set(img, { key, sheet: c })
   return c
 }
 
-async function loadRoom(look: Look, man: Picture): Promise<Loaded> {
+async function loadRoom(look: Look): Promise<Loaded> {
   const [piece, light, atlas] = await Promise.all([load(look.piece), look.light && load(look.light.src), look.sprites && load(look.sprites.src)])
   const shade = [false, true].map((on) => darker(piece.width, 3, (g) => {
     g.drawImage(piece, 0, 2 - FLOOR)
     if (on && light) g.drawImage(light, 0, 2 - FLOOR)
   }))
-  return { piece, light, atlas, halo: atlas && flat(atlas, colours.glow), shade, edges: look.light && edges(man, look.light.lamp) }
+  return { piece, light, atlas, halo: atlas && flat(atlas, colours.glow), shade }
 }
 function drawLeads(p: Place) {
   const [c, g] = sheet(p.w, rows(p))
@@ -185,13 +192,13 @@ function drawLeads(p: Place) {
   for (const [, x, y] of LOOKS[p.id].leads ?? []) g.fillRect(x, y, 1, 1)
   return c
 }
-const blueRoom = ({ piece, light, atlas, halo, shade, edges: rim }: Loaded, p: Place): Loaded => ({
-  piece: blueprint(piece), light: light && blueprint(light), atlas: atlas && blueprint(atlas), halo, shade: shade.map(blueprint), edges: rim && blueprint(rim),
+const blueRoom = ({ piece, light, atlas, halo, shade }: Loaded, p: Place): Loaded => ({
+  piece: blueprint(piece), light: light && blueprint(light), atlas: atlas && blueprint(atlas), halo, shade: shade.map(blueprint),
   leads: LOOKS[p.id].leads && drawLeads(p),
 })
 export async function loadArt(): Promise<Art> {
   const [man, night, roof, stairs, rails, climb] = await Promise.all([thoUrl, nightUrl, roofUrl, stairsUrl, railsUrl, climbUrl].map(load))
-  const tries = await Promise.allSettled(PLACES.map((p) => loadRoom(LOOKS[p.id], man)))
+  const tries = await Promise.allSettled(PLACES.map((p) => loadRoom(LOOKS[p.id])))
   const rooms: Set['rooms'] = {}, blue: Set['rooms'] = {}
   tries.forEach((r, i) => {
     if (r.status === 'rejected') { console.error(`The ${PLACES[i].name} did not load`, r.reason); return }
@@ -199,10 +206,11 @@ export async function loadArt(): Promise<Art> {
     blue[PLACES[i].id] = blueRoom(r.value, PLACES[i])
   })
   const steps = darker(stairs.width, stairs.height, (g) => g.drawImage(stairs, 0, 0))
+  const flash = (colour: string) => ({ tho: flat(man, colour), climb: flat(climb, colour) })
   return {
-    plain: { night, roof, stairs, steps, rails, tho: man, climb, rooms, sky: colours.sky, grass: colours.grass },
+    plain: { night, roof, stairs, steps, rails, tho: man, climb, flash: flash(colours.glow), rooms, sky: colours.sky, grass: colours.grass },
     blue: {
-      night: blueprint(night), roof: blueprint(roof), stairs: blueprint(stairs), steps: blueprint(steps), rails: blueprint(rails), tho: blueprint(man), climb: blueprint(climb),
+      night: blueprint(night), roof: blueprint(roof), stairs: blueprint(stairs), steps: blueprint(steps), rails: blueprint(rails), tho: blueprint(man), climb: blueprint(climb), flash: flash(blueHex(colours.glow)),
       rooms: blue, sky: blueHex(colours.sky), grass: blueHex(colours.grass),
     },
     loaded: Object.keys(rooms).length,
@@ -239,17 +247,18 @@ function drawContact(g: CanvasRenderingContext2D, art: Set, w: World, x: number)
   const { x: hall } = place('hall')
   const on = treads(x, w.face)
   // Resting on the way up, he has the other shoe on the next tread.
-  if (w.mode === 'stand' && w.face === -1) on.push(on[0] + 1)
+  if (w.mode !== 'walk' && w.face === -1) on.push(on[0] + 1)
   for (const n of on) {
     const a = STAIRS.start - STAIRS.tread * n - 4, y = STOREY + FLOOR - rise(n)
     g.drawImage(art.steps, a - hall, y, STAIRS.tread, 2, a, y, STAIRS.tread, 2)
   }
 }
 
+/** Draws him, and returns how to lay a flat colour over him. */
 function drawTho(g: CanvasRenderingContext2D, art: Set, w: World, still: boolean) {
   const x = Math.round(w.x)
   const y = Math.round(rowOf({ ...w, x }))
-  const rung = w.lane === 'stairs' ? climbPose(x, w.face, w.mode === 'stand') : null
+  const rung = w.lane === 'stairs' ? climbPose(x, w.face, w.mode !== 'walk') : null
   drawContact(g, art, w, x)
   const idle = (w.now - w.since) % 3900
   const breath = !still && Math.floor(idle / 950) % 2 === 1
@@ -267,29 +276,28 @@ function drawTho(g: CanvasRenderingContext2D, art: Set, w: World, still: boolean
     } else {
       part(0, h, 0, 0)
       // Standing on a tread he breathes as on the floor: everything above the belt lifts by one.
-      if (rung !== null && w.mode === 'stand' && breath) part(0, 38, 0, -1)
+      if (rung !== null && w.mode !== 'walk' && breath) part(0, 38, 0, -1)
     }
     g.restore()
   }
-  if (rung !== null) { paint(art.climb, (rung % CLIMB.across) * CELL, Math.floor(rung / CLIMB.across) * CLIMB.h, CLIMB.h); return }
   const name = w.mode === 'walk' ? `walk${walkPose(w.walked).frame}` : w.mode === 'use' ? 'reach' : still ? 'idle0' : idle > 3780 ? 'idle2' : breath ? 'idle1' : 'idle0'
-  const [ax] = (tho as Cells)[name]
-  paint(art.tho, ax, 0, SOLE)
-  // shortcut: on the stairs he takes no lamp light and no darkness, to be added when the hall or the landing gets a lamp.
+  const him = rung === null ? { img: art.tho, flat: art.flash.tho, ax: (tho as Cells)[name][0], ay: 0, h: SOLE, copy: SOLE }
+    : { img: art.climb, flat: art.flash.climb, ax: (rung % CLIMB.across) * CELL, ay: Math.floor(rung / CLIMB.across) * CLIMB.h, h: CLIMB.h, copy: CLIMB.h * CLIMB.down }
+  paint(him.img, him.ax, him.ay, him.h)
+  // The lamps of the floor he is on; on the stairs those of both, each down to its own floor.
   for (const p of PLACES) {
-    const { light } = LOOKS[p.id]
-    if (!light || p.lane !== w.lane) continue
-    if (lampOn(w, p)) {
-      const away = (p.x + light.lamp.x - x) * w.face, rim = art.rooms[p.id]?.edges
-      if (rim && lightOn(light.lamp, away) > 0) paint(rim, ax, (Math.round(away / EVERY) + spread(light.lamp)) * SOLE, SOLE)
-    } else if (x + FOOT > p.x && x - FOOT < p.x + p.w) {
-      // As dark as the room, from its post on.
-      g.save()
-      g.beginPath(); g.rect(p.x, y - SOLE, p.w, SOLE); g.clip()
-      paint(art.tho, ax, DARK, SOLE)
-      g.restore()
-    }
+    const lamp = LOOKS[p.id].light?.lamp
+    if (!lamp || (w.lane !== 'stairs' && p.lane !== w.lane)) continue
+    const on = lampOn(w, p), away = (p.x + lamp.x - x) * w.face, level = lightOn(lamp, away)
+    if (on ? !art.rooms[p.id] || level === 0 : x + FOOT <= p.x || x - FOOT >= p.x + p.w) continue
+    g.save()
+    g.beginPath(); g.rect(p.x, top(p.lane), p.w, FLOOR); g.clip()
+    // As dark as the room, from its post on.
+    if (!on) paint(him.img, him.ax, him.ay + him.copy * DARK, him.h)
+    else paint(edge(him, level as 1 | 2, lamp.open, rung === null ? Math.round(away / EVERY) * EVERY : away, top(p.lane) + lamp.y - (y - SOLE)), 0, 0, him.h)
+    g.restore()
   }
+  return (alpha: number) => { g.save(); g.globalAlpha = alpha; paint(him.flat, him.ax, him.ay, him.h); g.restore() }
 }
 
 /** Draws the house, or its blueprint with only what is running in colour. */
@@ -327,6 +335,7 @@ export function draw(g: CanvasRenderingContext2D, all: Art, v: View, s: Scene, b
       if (at < PACKET.length && (hidden || !under)) { g.fillStyle = at === 0 ? colours.data2 : colours.data; g.fillRect(x, y, 1, 1) }
     }
   }
+  let warm = (_alpha: number) => {}
   /** `own`: in the colours of the lit room, whatever else is blue or dark. */
   const pen = (p: Place, room: Loaded, own: boolean): Pen => {
     const { at } = LOOKS[p.id].sprites!, atlas = own ? all.plain.rooms[p.id]!.atlas! : room.atlas!, on = own || lampOn(w, p)
@@ -339,6 +348,8 @@ export function draw(g: CanvasRenderingContext2D, all: Art, v: View, s: Scene, b
     const since = (id: string) => (w.reacted[id] === undefined ? Infinity : w.now - w.reacted[id])
     return {
       t, now: w.now, still, blue: blue && !own, lit: s.lit, drawer: s.drawer, on: (id) => isOn(w, id), since, answer: (id) => (still ? Infinity : since(id)), put, rim,
+      man: { x: Math.round(w.x) - p.x, y: Math.round(rowOf(w)) - CHEST - top(p.lane) },
+      warm: (alpha) => { g.save(); g.translate(-p.x, -top(p.lane)); warm(alpha); g.restore() },
       add: (n, dx = 0, dy = 0) => { g.globalCompositeOperation = 'lighter'; put(n, dx, dy); g.globalCompositeOperation = 'source-over' },
       thing: (id, n, dx = 0, dy = 0) => { rim(id, n, dx, dy); put(n, dx, dy) },
     }
@@ -348,9 +359,11 @@ export function draw(g: CanvasRenderingContext2D, all: Art, v: View, s: Scene, b
     if (!blue) packets(p, false)
     if (LOOKS[p.id].draw) LOOKS[p.id].draw!(pen(p, room, false))
   })
-  const hall = place('hall')
-  g.drawImage(art.stairs, hall.x, 0)
-  g.drawImage(art.rails, hall.x, 0)
+  const hall = place('hall'), landing = place('landing')
+  /** Stairs or rails; what of them belongs to the landing is as dark as the landing. */
+  const flight = (img: Picture) => { for (const half of lampOn(w, landing) ? [0] : [0, STOREY * 2]) g.drawImage(img, 0, half, hall.w, STOREY * 2, hall.x, 0, hall.w, STOREY * 2) }
+  flight(art.stairs)
+  flight(art.rails)
   g.drawImage(art.roof, 0, -ROOF)
 
   if (s.tap && w.now - s.tap.at < 450) {
@@ -359,9 +372,16 @@ export function draw(g: CanvasRenderingContext2D, all: Art, v: View, s: Scene, b
     for (const d of [-1, 1]) g.fillRect(s.tap.x + d * (3 + k * 2) - 1, s.tap.y, 3, 1)
   }
 
-  drawTho(g, art, w, still)
+  warm = drawTho(g, art, w, still)
   // On the stairs and upstairs he is behind the rails; in the hall he walks past in front of them.
-  if (w.lane !== 'ground') g.drawImage(art.rails, hall.x, 0)
+  if (w.lane !== 'ground') flight(art.rails)
+  for (const p of PLACES) {
+    const room = art.rooms[p.id]
+    if (!room || !LOOKS[p.id].over) continue
+    g.save(); g.translate(p.x, top(p.lane))
+    LOOKS[p.id].over!(pen(p, room, false))
+    g.restore()
+  }
   if (!blue) return
   // Seen through furniture and people: the leads, and everything that is running.
   each((p, room) => {

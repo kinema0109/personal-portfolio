@@ -196,7 +196,7 @@ export function House() {
       }
 
       // React only hears of changes, not of frames. Before his first step nothing is lit: that is the approved picture.
-      setNear(w.mode === 'use' || w.lane === 'stairs' || w.walked === 0 ? null : nearest(w))
+      setNear(w.mode === 'use' || w.walked === 0 ? null : nearest(w))
       setLine(w.say)
       setXray(w.xray)
       setLog(talk.current.log)
@@ -292,7 +292,7 @@ export function House() {
           {!size.map && art && <Numbers last={log.at(-1)} rooms={art.loaded} fps={fps} boxes={numbers} />}
         </div>
         <div className="house-things" ref={things}>
-          {!size.map && SPOTS.map(({ id, label: name, box, room, lane }) => {
+          {!size.map && SPOTS.map(({ id, label: name, box, room }) => {
             const [x, y, w, h] = box
             const s = size.scale
             // Small things keep a finger-sized target round their middle.
@@ -309,7 +309,7 @@ export function House() {
                 onPointerUp={(e) => e.pointerType !== 'mouse' && setPointed(null)}
                 onPointerCancel={() => setPointed(null)}
                 onPointerLeave={() => setPointed((p) => (p === id ? null : p))}
-                onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) { look.current = { x: x + w / 2, row: top(lane) + FLOOR }; setPointed(id) } }}
+                onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) { look.current = { x: x + w / 2, row: top(place(room).lane) + FLOOR }; setPointed(id) } }}
                 onBlur={() => setPointed((p) => (p === id ? null : p))}
                 onClick={(e) => use(id, e)}
               />

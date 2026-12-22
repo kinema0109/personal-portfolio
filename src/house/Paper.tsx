@@ -33,7 +33,8 @@ export function Paper({ start, onClose }: { start: Exclude<Page, { kind: 'galler
     >
       <div className="house-dialog-bar">
         {page !== start && <button type="button" className="btn" onClick={() => setPage(start)}>← {text.ui.back}</button>}
-        {page.kind === 'cv' && <a className="nav-btn nav-cv" href={site.cv.file} download={site.cv.downloadName}>{text.ui.topbar.cvLabel}</a>}
+        {/* Opened from disk a browser shows the file instead of saving it: then beside the house, not in its place. */}
+        {page.kind === 'cv' && <a className="nav-btn nav-cv" href={site.cv.file} download={site.cv.downloadName} target="_blank" rel="noopener">{text.ui.topbar.cvLabel}</a>}
         <button type="button" className="btn house-close" onClick={onClose}>{text.ui.gallery.close}</button>
       </div>
       <div className="doc">

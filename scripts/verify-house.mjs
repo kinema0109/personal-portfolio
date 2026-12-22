@@ -10,7 +10,6 @@
  * Run:   node scripts/verify-house.mjs [URL] [WORDS]   (default: the dev server's /house.html; a file:// URL works;
  *        WORDS runs only the parts whose name holds them; `frames` is the frame rate alone, `walks` everything else)
  */
-import { availableParallelism } from 'node:os'
 import { chromium } from 'playwright'
 import { en } from '../src/content/i18n/en.ts'
 import { ALL } from '../src/house/camera.ts'
@@ -469,8 +468,8 @@ const jobs = [
 ].filter(([name]) => ONLY === '' || ONLY === 'walks' || name.includes(ONLY))
 const failed = [], took = []
 const timed = async ([name, run]) => { const from = performance.now(); try { await run() } finally { took.push([Math.round((performance.now() - from) / 1000), name]) } }
-// Two for three cores, sixteen at most: more of them are no faster and miss their marks.
-await Promise.all(Array.from({ length: Math.max(4, Math.min(16, Math.floor(availableParallelism() / 1.5))) }, async () => {
+// Two browser contexts at once and no more: other work shares this machine.
+await Promise.all([1, 2].map(async () => {
   for (let job; (job = jobs.shift());) await timed(job).catch((e) => { failed.push(e); console.error('FAIL', job[0], e.message.split('\n')[0], e.stack.match(/verify-house.mjs:\d+/g)?.join(' < ')) })
 }))
 

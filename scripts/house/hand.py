@@ -22,6 +22,9 @@ RAMP = {'wall': ['#252c46', '#2d3653', '#383d54', '#454658', '#57525c', '#6b6062
         'joint': ['#12172a', '#171c30', '#202437', '#2c2c3b', '#3a363f', '#494144'], 'rug': ['#592f30', '#723a36', '#85453b', '#9a5342', '#b0644b', '#c27757'],
         'rugL': ['#834443', '#a3524a', '#b56150', '#c87458', '#da8a66', '#e69c74'], 'woodL': ['#785d41', '#95734d', '#a98455', '#c39c66', '#dcb87c', '#eccb90'],
         'mat': ['#3f6151', '#4f7a63', '#5d8a6c', '#719c78', '#88af86', '#9cbf92']}
+# With a room's lamp off everything in it is one flat step darker; what shines by itself keeps its strength (`hot`, or `shine` for a character).
+DIM = (.70, .72, .76)
+def dim(c): return tuple(int(v * k) for v, k in zip(c, DIM))
 def rgb(h): return tuple(int(h[i:i + 2], 16) for i in (1, 3, 5))
 def lit(c, l):
     """colour c at light level l: -1 in shade, 0 room light, 1 to 4 lamp"""
@@ -35,15 +38,16 @@ def lit(c, l):
 # What a pixel belongs to decides which light it takes. FIX keeps its colour (things that glow, glass, small objects, characters).
 FIX, WALL, FLOOR, TOP, FRONT = 0, 1, 2, 3, 4
 class Pic:
-    """a picture and, beside it, the plane of every pixel; `z` is the plane being drawn, `ox` a sideways shift"""
-    def __init__(s, w): s.w = w; s.im = Image.new('RGB', (w, H)); s.pl = Image.new('L', (w, H)); s.pd = ImageDraw.Draw(s.pl); s.z = WALL; s.ox = 0; s.take(s.im)
+    """a picture and, beside it, the plane of every pixel; `z` is the plane being drawn, `ox` a sideways shift, `hot` whether it shines by itself.
+    `dim`: `compose` has turned the lamp off, so whatever is drawn from now on is darker too"""
+    def __init__(s, w): s.w = w; s.im = Image.new('RGB', (w, H)); s.pl = Image.new('L', (w, H)); s.pd = ImageDraw.Draw(s.pl); s.hm = Image.new('L', (w, H)); s.hd = ImageDraw.Draw(s.hm); s.z = WALL; s.ox = 0; s.hot = s.dim = False; s.take(s.im)
     def take(s, im): s.im = im; s.d = ImageDraw.Draw(im)
-    def c(s, c): return rgb(MAT.get(c, c))
-    def r(s, x0, y0, x1, y1, c): x0 += s.ox; x1 += s.ox; s.d.rectangle((x0, y0, x1, y1), fill=s.c(c)); s.pd.rectangle((x0, y0, x1, y1), fill=s.z)
+    def c(s, c): c = rgb(MAT.get(c, c)); return dim(c) if s.dim and not s.hot else c
+    def r(s, x0, y0, x1, y1, c): x0 += s.ox; x1 += s.ox; s.d.rectangle((x0, y0, x1, y1), fill=s.c(c)); s.pd.rectangle((x0, y0, x1, y1), fill=s.z); s.hd.rectangle((x0, y0, x1, y1), fill=int(s.hot))
     def dot(s, c, *xy):
         for x, y in xy:
             x += s.ox
-            if 0 <= x < s.w and 0 <= y < H: s.im.putpixel((x, y), s.c(c)); s.pl.putpixel((x, y), s.z)
+            if 0 <= x < s.w and 0 <= y < H: s.im.putpixel((x, y), s.c(c)); s.pl.putpixel((x, y), s.z); s.hm.putpixel((x, y), int(s.hot))
     def art(s, x, y, rows, key):
         for j, row in enumerate(rows):
             for i, ch in enumerate(row):
@@ -76,12 +80,13 @@ def mask(w, *boxes):
     for x0, y0, x1, y1 in boxes: m[y0:y1 + 1, x0:x1 + 1] = True
     return m
 MOON = (('floor', '#2b3452', '#4d5a80'), ('joint', '#232b46', '#414d70'), ('rug', '#7c4445', '#a06a62'), ('rugL', '#a35c56', '#c08a7e'), ('creamX', '#8a8278', '#b0a898'))
-def compose(q, lamps=(), shade=None, dark=None, tops=(), bodies=(), moon=None, glow=None, day=False):
+def compose(q, lamps=(), shade=None, dark=None, tops=(), bodies=(), moon=None, glow=None, day=False, dark_room=False):
     """Turns the flat picture into the lit one.
     lamps   the lamps that are ON                      shade   mask on wall and floor: under beams, shelves and furniture, beside what stands away from the lamp
     dark    mask on TOP and FRONT planes in shade      tops    (x0, x1, y0, y1, h, small) level surfaces the lamps reach; small: left edges x of the little things on them (row of their feet y)
     bodies  (x, z, half width, half depth) of those who stand in the light
-    moon    (x, y) of the window's patch on the floor  glow    (x, y) of a pylon's crystal: two faint blue steps around it"""
+    moon    (x, y) of the window's patch on the floor  glow    (x, y) of a pylon's crystal: two faint blue steps around it
+    dark_room  the room's own lamp is off: a flat step darker, except what is `hot`, the moon's patch and the pylon's glow"""
     w = q.w; Y, X = grid(w); pl, base = np.asarray(q.pl), np.asarray(q.im); none = np.zeros((H, w), bool); shade = none if shade is None else shade; dark = none if dark is None else dark
     wall = np.zeros((H, w), int); over = none.copy(); lev = wall.copy()
     for a in lamps: wall = np.maximum(wall, a.on_wall(w))
@@ -100,28 +105,31 @@ def compose(q, lamps=(), shade=None, dark=None, tops=(), bodies=(), moon=None, g
         lev = np.where((pl == TOP) & (Y >= y0) & (Y <= y1) & (X >= x0) & (X <= x1), t, lev)
     lev = np.where(dark & ((pl == TOP) | (pl == FRONT)), -1, lev)
     o = base.copy()
-    for c in {tuple(v) for v in base.reshape(-1, 3)}:
-        m = (base == c).all(-1)
-        for l in np.unique(lev[m]): o[m & (lev == l)] = lit(tuple(int(v) for v in c), l)
+    for l in np.unique(lev[lev != 0]):               # level 0 is the colour as it is
+        for c in np.unique(base[lev == l], axis=0): o[(lev == l) & (base == c).all(-1)] = lit(tuple(int(v) for v in c), l)
+    hot = np.asarray(q.hm) > 0
     if moon:                                         # four panes, leaning away from the moon as on the home page
         z = Y - moon[1]; p = none.copy()
         for y0, y1 in ((0, 11), (14, 27)):
             for a, b in ((0, 24), (27, 51)): p |= (z >= y0) & (z <= y1) & (X >= moon[0] + a - z * .55) & (X <= moon[0] + b - z * .55)
-        for c, n, d in MOON: o[p & (pl == FLOOR) & (base == rgb(MAT[c])).all(-1) & (lev <= 0)] = rgb(d if day else n)
+        for c, n, d in MOON: m = p & (pl == FLOOR) & (base == rgb(MAT[c])).all(-1) & (lev <= 0); o[m] = rgb(d if day else n); hot = hot | m
+    room = o
+    if dark_room: q.dim = True; o = np.where(hot[..., None], o, o * DIM).astype(int)
     if glow:
         r = np.where(pl == FLOOR, np.hypot(X - glow[0], (Y - 213) * 1.9), np.hypot((X - glow[0]) * 1.15, Y - glow[1])); k = np.where(pl != FIX, steps(r, (13, 23)), 0)[..., None]
-        o = np.minimum(255, o + np.where(k == 2, 1.7, k) * np.array([0, 9, 21]) * (.6 + o / 170.)).astype(int)
+        o = np.minimum(255, o + np.where(k == 2, 1.7, k) * np.array([0, 9, 21]) * (.6 + room / 170.)).astype(int)
     q.take(Image.fromarray(o.astype(np.uint8)))
 
-def figure(g, pal, x, y, lamp=None, light=0, reach=3):
-    """a character's grid as an RGBA picture. Standing at x, y in the light of `lamp`, its edge that faces the bulb is lighter."""
+def figure(g, pal, x, y, lamp=None, light=0, reach=3, dark_room=False, shine=''):
+    """a character's grid as an RGBA picture. Standing at x, y in the light of `lamp`, its edge that faces the bulb is lighter.
+    `dark_room` (pass the room's `q.dim`): a step darker with the room, except the letters in `shine`; the outline stays"""
     g = np.array([list(r) for r in g]); h, w = g.shape; a = np.zeros((h, w, 4), np.uint8); rim = np.zeros((h, w), bool)
     if lamp and light:
         yy, xx = np.mgrid[y:y + h, x:x + w].astype(float); by = FLOOR0 - lamp.h; vx, vy = lamp.x - xx, by - yy; n = np.hypot(vx, vy) + .1; pad = np.pad(g, 8, constant_values='.'); jj, ii = np.mgrid[0:h, 0:w]
         for k in range(1, reach + 1): rim |= pad[jj + 8 + np.rint(vy / n * k).astype(int), ii + 8 + np.rint(vx / n * k).astype(int)] == '.'
         rim &= (yy > by) & (np.abs(xx - lamp.x) < lamp.open * (yy - by) + 6)
     for k, v in pal.items():
-        m = g == k; a[m] = [*rgb(v), 255]
+        m = g == k; a[m] = [*(dim(rgb(v)) if dark_room and v != OUTLINE and k not in shine else rgb(v)), 255]
         if v != OUTLINE: a[m & rim] = [*lit(rgb(v), light), 255]
     return Image.fromarray(a)
 def contact(q, x, y, w):
@@ -131,6 +139,14 @@ def contact(q, x, y, w):
         for i in range(x - k + 3, x + w + k - 3): a[y + j, i] = [int(int(v) * f) for v, f in zip(a[y + j, i], (.78, .78, .82))]
     q.take(Image.fromarray(a))
 def put(q, im, x, y): q.im.paste(im, (x, y), im)
+def cut(q, room, base):
+    """onto q, what the finished picture `room` has and `base` has not: a pose of something that takes the room's light, a drawer for instance"""
+    a, b, o = np.asarray(room.im), np.asarray(base.im), np.asarray(q.im).copy(); m = (a != b).any(-1); o[m] = a[m]; q.take(Image.fromarray(o))
+def stamp(q, room, *parts):
+    """onto q, those pixels of the finished picture `room` that the functions `parts` draw: a thing of `back()` that needs a rim when it is pointed at"""
+    key = Pic(q.w); key.take(Image.new('RGB', q.im.size, '#ff00fe'))
+    for p in parts: p(key)
+    m = (np.asarray(key.im) != (255, 0, 254)).any(-1); o = np.asarray(q.im).copy(); o[m] = np.asarray(room.im)[m]; q.take(Image.fromarray(o))
 
 # ---- the frame of a room, and what more than one room has
 SEAMS = [(66, 201, 209), (178, 201, 209), (420, 201, 209), (30, 211, 221), (142, 211, 221), (300, 211, 221), (404, 211, 221), (92, 223, 236), (236, 223, 236), (372, 223, 236), (20, 238, 254), (170, 238, 254), (318, 238, 254), (446, 238, 254)]
@@ -167,7 +183,7 @@ def doorway(q):
     im, pl = q.im.copy(), q.pl.copy(); posts(q, True, False); b = (0, 147, 14, 255); q.im.paste(im.crop(b), b); q.pl.paste(pl.crop(b), b); q.z = FIX; q.r(0, 143, 13, 144, 'wood'); q.r(0, 145, 13, 146, 'woodD')
 def window(q, x=34, y=62, day=False):
     """58 x 62, with its sill 64 wide. The moon stands upper right, so its patch on the floor (compose, moon=(x + 4, 214)) leans left."""
-    r = q.r; q.z = FIX; r(x, y, x + 57, y + 61, 'frame'); gx0, gy0, gx1, gy1 = x + 3, y + 3, x + 54, y + 57
+    r = q.r; q.z = FIX; r(x, y, x + 57, y + 61, 'frame'); q.hot = True; gx0, gy0, gx1, gy1 = x + 3, y + 3, x + 54, y + 57
     if day:
         r(gx0, gy0, gx1, gy0 + 13, '#84b0d6'); r(gx0, gy0 + 14, gx1, gy0 + 31, '#9cc3e2'); r(gx0, gy0 + 32, gx1, gy1, '#b6d6ea')
         r(x + 41, y + 8, x + 49, y + 16, '#ffe9a8'); r(x + 43, y + 7, x + 47, y + 17, '#ffe9a8'); r(x + 43, y + 10, x + 47, y + 14, '#fff6d2')
@@ -183,13 +199,14 @@ def window(q, x=34, y=62, day=False):
     else:
         q.dot('cityLight', (x + 14, y + 38), (x + 31, y + 34), (x + 32, y + 44), (x + 48, y + 40), (x + 47, y + 50), (x + 22, y + 49))
         q.dot('cityDim', (x + 6, y + 46), (x + 34, y + 39), (x + 40, y + 45), (x + 15, y + 48), (x + 52, y + 45))
-    bar = 'sill' if day else 'frame'
+    q.hot = False; bar = 'sill' if day else 'frame'
     r(x + 28, y + 3, x + 29, y + 57, bar); r(x + 3, y + 27, x + 54, y + 28, bar); r(x - 3, y + 58, x + 60, y + 61, 'sill'); r(x - 3, y + 62, x + 60, y + 62, 'void')
 def pylon(q, x, y):
     """the home page's own pylon, rectangle for rectangle (src/art/Pylon.tsx), 15 x 23; its glow: compose(glow=(x + 7, y + 10))"""
     q.z = FIX
     for a, b, w, h, c in [(0, 19, 15, 4, '#6b5220'), (1, 18, 13, 1, '#c9a45c'), (2, 20, 11, 1, '#a8843a'), (4, 21, 2, 1, 'data'), (9, 21, 2, 1, 'data'), (7, 0, 1, 1, 'data'), (6, 1, 3, 2, 'data'), (5, 3, 5, 3, 'data'),
-                          (4, 6, 7, 4, 'data'), (5, 10, 5, 3, 'data'), (6, 13, 3, 1, 'data'), (7, 14, 1, 1, 'data'), (6, 3, 1, 6, '#b8e4ff'), (9, 4, 1, 6, '#2a6fc0')]: q.r(x + a, y + b, x + a + w - 1, y + b + h - 1, c)
+                          (4, 6, 7, 4, 'data'), (5, 10, 5, 3, 'data'), (6, 13, 3, 1, 'data'), (7, 14, 1, 1, 'data'), (6, 3, 1, 6, '#b8e4ff'), (9, 4, 1, 6, '#2a6fc0')]: q.hot = c in ('data', '#b8e4ff', '#2a6fc0'); q.r(x + a, y + b, x + a + w - 1, y + b + h - 1, c)
+    q.hot = False
 def box(q, x0, y0, x1, y1, d, body, top, side, left=False):
     """a box with its lid visible: d rows of lid, front below, its darker side away from the lamp"""
     q.z = TOP; q.r(x0, y0, x1, y0 + d - 1, top); q.z = FRONT; q.r(x0, y0 + d, x1, y1, body); q.r(x0 if left else x1 - 1, y0 + d, x0 + 1 if left else x1, y1, side)
@@ -199,21 +216,24 @@ def lead(q, pts, seed=0, base='lead'):
     """a dark lead along floor and wall; what runs on it is drawn by `packets`"""
     for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
         for i in range(max(abs(x1 - x0), abs(y1 - y0))): q.dot(base, (x0 + int(np.sign(x1 - x0)) * i, y0 + int(np.sign(y1 - y0)) * i))
-def along(q, leads, base='lead'):
-    """the pixels of the leads [(points, seed)] that nothing in the finished room covers, as (step, x, y)"""
+def points(leads):
+    """every pixel of the leads [(points, seed)], as (step, x, y)"""
     for pts, k in leads:
         for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
-            for i in range(max(abs(x1 - x0), abs(y1 - y0))):
-                x, y = x0 + int(np.sign(x1 - x0)) * i, y0 + int(np.sign(y1 - y0)) * i
-                if q.im.getpixel((x, y)) == q.c(base): yield k, x, y
-                k += 1
+            for i in range(max(abs(x1 - x0), abs(y1 - y0))): yield k, x0 + int(np.sign(x1 - x0)) * i, y0 + int(np.sign(y1 - y0)) * i; k += 1
+def along(q, leads, base='lead'):
+    """those that nothing in the finished room covers"""
+    c = q.c(base); return [p for p in points(leads) if q.im.getpixel(p[1:]) == c]
 def packets(q, leads):
     """packets of light on their way to the pylon, where every lead begins: one every 44 units, its head first"""
-    for k, x, y in list(along(q, leads)):
+    seen = along(q, leads); q.hot = True
+    for k, x, y in seen:
         if k % 44 < 4: q.dot('data' if k % 44 else 'data2', (x, y))
+    q.hot = False
 
 # ---- X-ray: the picture as a blueprint; what is running is then drawn on it in full colour
 XSTEPS = (16, 27, 37, 47, 62, 84, 112, 150, 200)
 XBLUE = ['#0a0f1f', '#0f1730', '#14203f', '#1a2a51', '#223866', '#2d4d84', '#3d68a6', '#5a8fcb', '#93c3ee', '#d3ebff']
+XLEAD, XREST, XLIGHT = '#2f6fb5', '#5aa8e8', '#7fe0c8'       # leads, what is still to come, a steady light: brighter than in the room
 def xray(im):
     l = (np.asarray(im.convert('RGB')).astype(float) * [.299, .587, .114]).sum(-1); return Image.fromarray(np.array([rgb(c) for c in XBLUE], np.uint8)[steps(-l, [-s for s in XSTEPS])])

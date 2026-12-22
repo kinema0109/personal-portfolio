@@ -1,74 +1,68 @@
-import { useEffect, useRef, useState, type CSSProperties, type PointerEvent } from 'react'
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type MouseEvent, type PointerEvent } from 'react'
+import { abovePanel, aimX, aimY, fit, laneAt, onHouse, panelRoom, type Size } from './camera.ts'
 import { draw, loadArt, type Art, type Scene, type View } from './draw'
-import { FLOOR, HEIGHT, place, STOREY, top, WALLS, WORLD, type Lane } from './layout.ts'
+import { FLOOR, place, STOREY, top, type Lane } from './layout.ts'
+import { Numbers, placeNumbers } from './Numbers'
+import { GalleryPanel } from '../components/GalleryPanel'
+import { pageOf, type Page } from './pages.ts'
+import { Paper } from './Paper'
+import { ask, leave, newTalk, tick, type Entry, type Result } from './robot.ts'
+import { RobotPanel } from './RobotPanel'
+import { flight, HOME } from './rooms/workshop/flight.ts'
 import { climb, goUse, nearest, newWorld, rowOf, spot, SPOTS, START, step, walkTo, type World } from './world.ts'
 
-/** A screen shows at least this much of a room; a phone held upright follows him through it. */
-const MIN_W = 165
-const MIN_H = 250
 /** The smallest finger target, in CSS px. */
 const TOUCH = 44
+/** The X-ray's wipe in house.css, and a little more: as long both pictures are drawn. */
+const WIPE = 500
 
-/** Both floors, from the upper beam to the floor under his feet. */
-const BOTH = STOREY + FLOOR + 30
-
-/** Whole device pixels per art pixel, so every art pixel is the same size. The view of the whole house halves them, or takes fewer until both floors fit. */
-function fit(width: number, height: number, whole: boolean) {
-  const dpr = window.devicePixelRatio || 1
-  const near = Math.max(1, Math.floor(Math.min((width * dpr) / MIN_W, (height * dpr) / MIN_H)))
-  const scale = (whole ? Math.max(1, Math.min(Math.floor(near / 2), Math.floor((height * dpr) / BOTH))) : near) / dpr
-  return { scale, w: Math.ceil(width / scale), h: Math.ceil(height / scale), whole }
-}
-type Size = ReturnType<typeof fit>
-
-/** Where the camera wants to be for a point of interest at `x`: never past the ends of the picture. */
-function aimX(x: number, w: number, still: boolean) {
-  const span = WORLD.to - WORLD.from
-  if (span <= w) return Math.round((span - w) / 2)
-  if (still) {
-    // Reduced motion, as he walks: fixed views side by side, and a cut from one to the next.
-    // They overlap, so a tap near the edge of one always leads on to the next.
-    const pages = Math.ceil((span - w) / (w - 56)) + 1
-    const page = Math.min(pages - 1, Math.max(0, Math.floor((x / span) * pages)))
-    return Math.round((page * (span - w)) / (pages - 1 || 1))
-  }
-  return Math.max(0, Math.min(span - w, x - w / 2))
-}
-/** The same for the row he stands on: one storey, or both of them with as much roof as fits. */
-function aimY(row: number, { h, whole }: Size, still: boolean) {
-  // With reduced motion the picture cuts to the upper floor when his head comes through it.
-  if (whole) return Math.round(h > HEIGHT + 90 ? (HEIGHT - 90 - h) / 2 : Math.min(0, HEIGHT - h))
-  const storey = still ? (row > FLOOR + 71 ? STOREY : 0) : row - FLOOR
-  // A room's picture is 300 rows high. On an upright phone the room sits a little low, nearer the thumb.
-  return storey + (300 - h) * (h > 300 ? 0.6 : 0.35)
-}
-/** The floor a finger points at; over the garden there is only one. */
-const laneAt = (x: number, y: number): Lane => (y < STOREY && x > WALLS.left - 13 ? 'upper' : 'ground')
+const measure = (whole: boolean) => fit(window.innerWidth, window.innerHeight, window.devicePixelRatio || 1, whole)
+const dropFocus = () => { if (document.activeElement instanceof HTMLElement) document.activeElement.blur() }
 
 export function House() {
   const canvas = useRef<HTMLCanvasElement>(null)
+  const blueprint = useRef<HTMLCanvasElement>(null)
+  const numbers = useRef<HTMLDivElement>(null)
+  const fps = useRef<HTMLElement>(null)
   const things = useRef<HTMLDivElement>(null)
+  const tag = useRef<HTMLSpanElement>(null)
   const bubble = useRef<HTMLParagraphElement>(null)
+  const panel = useRef<HTMLElement>(null)
   const world = useRef<World>(newWorld())
+  const talk = useRef(newTalk())
   const held = useRef<(-1 | 1)[]>([])
   /** The finger that is down, and from when on he follows it: a quick tap means the place it hit, even if the camera cuts away under it. */
   const drag = useRef<{ x: number; y: number; from: number } | null>(null)
   const cam = useRef<{ x: number; y: number } | null>(null)
   const tap = useRef<Scene['tap']>(null)
+  /** Frames since `mark`, for the X-ray; once a second they are written into its box. */
+  const count = useRef({ frames: 0, mark: 0, done: false })
   const [art, setArt] = useState<Art | null>(null)
   const [whole, setWhole] = useState(false)
-  const [size, setSize] = useState(() => fit(window.innerWidth, window.innerHeight, false))
+  const [size, setSize] = useState(() => measure(false))
   /** What the camera shows until he moves: a thing reached with Tab, and at first the whole workshop where a screen can hold it. */
   const look = useRef(size.w < START.room.w ? null : { x: START.room.x + START.room.w / 2, row: STOREY + FLOOR })
   const [still, setStill] = useState(() => window.matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [pointed, setPointed] = useState<string | null>(null)
   const [near, setNear] = useState<string | null>(null)
+  /** A key press would go to a button that is not a thing. */
+  const [elsewhere, setElsewhere] = useState(false)
   const [line, setLine] = useState<World['say']>(null)
   const [moved, setMoved] = useState(false)
+  const [xray, setXray] = useState(false)
+  /** The robot's panel, and the site's pages in a dialog. */
+  const [asking, setAsking] = useState(false)
+  const [log, setLog] = useState<readonly Entry[]>([])
+  const [page, setPage] = useState<Page | null>(null)
+  /** Where the focus goes when the dialog closes. */
+  const back = useRef<HTMLElement | null>(null)
+  /** The camera goes with him while he walks where the robot sent him. */
+  const sent = useRef(false)
 
-  useEffect(() => { void loadArt().then(setArt) }, [])
+  // The title is the house's own; the site's language provider puts the site's there first.
+  useEffect(() => { void loadArt().then((a) => { document.title = 'A house to walk around (trial)'; setArt(a) }) }, [])
   useEffect(() => {
-    const onSize = () => setSize(fit(window.innerWidth, window.innerHeight, whole))
+    const onSize = () => setSize(measure(whole))
     onSize()
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)')
     const onMotion = () => setStill(motion.matches)
@@ -77,19 +71,81 @@ export function House() {
     return () => { window.removeEventListener('resize', onSize); motion.removeEventListener('change', onMotion) }
   }, [whole])
 
-  const lit = pointed ?? near
-  const shown = useRef({ lit, still })
-  shown.current = { lit, still }
+  // Enter uses this one, and its label shows.
+  const lit = size.map ? null : pointed ?? (asking || elsewhere ? null : near)
+
+  const openPage = (next: Page, from: HTMLElement | null) => {
+    held.current = []; drag.current = null
+    world.current.goal = null
+    back.current = from
+    setPage(next)
+  }
+  const inPanel = () => (panel.current?.contains(document.activeElement) ? document.activeElement as HTMLElement : panel.current?.querySelector('button') ?? null)
+  /** A thing has answered: what it opens. */
+  const openThing = (id: string) => {
+    const s = spot(id), next = pageOf(s)
+    if (s.opens === 'robot') { held.current = []; sent.current = false; look.current = null; setPointed(null); setWhole(false); setAsking(true); return }
+    if (next) openPage(next, document.querySelector<HTMLElement>(`[data-thing=${id}]`))
+  }
+  /** The robot is back with its last card: what it found opens by itself where it is one thing. */
+  const show = (r: Result) => {
+    if (r.fn === 'open_case' && r.found) openPage({ kind: 'case', id: r.found.id }, inPanel())
+    if (r.fn === 'get_cv') openPage({ kind: 'cv' }, inPanel())
+    if (r.fn === 'find_thing' && r.found) { sent.current = true; walkTo(world.current, r.found.at, r.found.lane) }
+  }
+  const closePanel = (focus: boolean) => {
+    if (!asking) return
+    leave(talk.current, world.current.now)
+    sent.current = false
+    setAsking(false)
+    if (focus) document.querySelector<HTMLElement>('[data-thing=probe]')?.focus({ preventScroll: true })
+  }
+  const request = (i: number) => {
+    sent.current = false
+    world.current.goal = null
+    const done = ask(talk.current, i, world.current.now, still)
+    if (done) show(done)
+  }
+  // The dialog has closed and let go of the focus by now.
+  useEffect(() => {
+    if (page || !back.current) return
+    back.current.focus({ preventScroll: true })
+    back.current = null
+  }, [page])
+
+  const live = { lit, still, page, asking, openThing, show, closePanel }
+  const shown = useRef(live)
+  shown.current = live
+
+  /** Label and speech lie over the picture, whole on the screen. */
+  const placeLabel = (view: { x: number; y: number }, s: Size) => {
+    const el = tag.current, id = shown.current.lit
+    if (!el || !id) return
+    const [x, y, w] = spot(id).box
+    const left = Math.max(8, Math.min(s.width - el.offsetWidth - 8, (x + w / 2 - view.x) * s.scale - el.offsetWidth / 2))
+    el.style.transform = `translate(${Math.round(left)}px, ${Math.round(Math.max(62, (y - view.y) * s.scale - 8 - el.offsetHeight))}px)`
+  }
+  // Another label is another width, and must not wait for the next frame in the old one's place.
+  useLayoutEffect(() => { if (cam.current) placeLabel({ x: Math.round(cam.current.x), y: Math.round(cam.current.y) }, size) })
 
   useEffect(() => {
-    const g = canvas.current?.getContext('2d')
-    if (!g || !art) return
+    const g = canvas.current?.getContext('2d'), b = blueprint.current?.getContext('2d')
+    if (!g || !b || !art) return
     let cut = true // Another scale is another picture: the camera cuts to it.
     let raf = 0
     let last = performance.now()
+    let was = world.current.xray, wipe = 0
     const frame = (time: number) => {
       raf = requestAnimationFrame(frame)
       const w = world.current
+      const { lit: rim, still: calm, page: reading, asking: open } = shown.current
+      // Frames over the last second; a page that was in the background starts counting anew.
+      const c = count.current
+      if (c.mark === 0 || time - last > 500) { c.frames = 0; c.mark = time }
+      else if (++c.frames && time - c.mark >= 1000) {
+        if (fps.current) { fps.current.textContent = `${Math.round((c.frames * 1000) / (time - c.mark))} fps`; c.done = true }
+        c.frames = 0; c.mark = time
+      }
       // Never negative: the first frame's clock can be a little behind performance.now().
       const ms = Math.max(0, Math.min(50, time - last))
       last = time
@@ -97,33 +153,53 @@ export function House() {
         const x = cam.current.x + drag.current.x / size.scale
         walkTo(w, x, laneAt(x, cam.current.y + drag.current.y / size.scale))
       }
-      step(w, ms, held.current.at(-1) ?? 0)
+      // Behind an open page the house waits.
+      w.calm = calm
+      if (!reading) {
+        step(w, ms, held.current.at(-1) ?? 0)
+        const done = tick(talk.current, w.now, calm)
+        if (done) shown.current.show(done)
+        if (w.open) { const id = w.open; w.open = null; shown.current.openThing(id) }
+      }
       if (w.mode !== 'stand') look.current = null
+      if (w.xray !== was) { was = w.xray; wipe = calm ? 0 : time + WIPE }
 
       // The camera leads him a little and settles without overshoot.
-      const { lit: rim, still: calm } = shown.current
-      const wantX = aimX(look.current?.x ?? w.x + (calm || w.mode !== 'walk' || w.lane === 'stairs' ? 0 : w.face * 18), size.w, calm && !look.current)
-      const wantY = aimY(look.current?.row ?? rowOf(w), size, calm)
-      const from = (!cut && cam.current) || { x: wantX, y: wantY }
+      let want = {
+        x: aimX(look.current?.x ?? w.x + (calm || size.whole || w.mode !== 'walk' || w.lane === 'stairs' ? 0 : w.face * 18), size, calm && !look.current),
+        y: aimY(look.current?.row ?? rowOf(w), size, calm),
+      }
+      const edge = open && panel.current ? panel.current.offsetTop : size.height
+      if (open) want = abovePanel(want, size, edge, sent.current, w.xray)
+      const from = (!cut && cam.current) || want
       cut = false
-      const ease = (a: number, b: number) => (calm || Math.abs(b - a) < 0.5 ? b : a + (b - a) * (1 - Math.exp(-ms / 190)))
-      cam.current = { x: ease(from.x, wantX), y: ease(from.y, wantY) }
-      const view: View = { x: Math.round(cam.current.x), y: Math.round(cam.current.y), w: size.w, h: size.h }
-      draw(g, art, view, { world: w, lit: rim, still: calm, tap: tap.current })
+      const ease = (a: number, z: number) => (calm || Math.abs(z - a) < 0.5 ? z : a + (z - a) * (1 - Math.exp(-ms / 190)))
+      cam.current = { x: ease(from.x, want.x), y: ease(from.y, want.y) }
+      const view: View = { x: Math.round(cam.current.x), y: Math.round(cam.current.y), w: size.w, h: size.h, k: size.k }
+      const scene: Scene = { world: w, drawer: talk.current.drawer, lit: rim, still: calm, tap: tap.current }
+      if (!w.xray || time < wipe) draw(g, art, view, scene)
+      if (w.xray || time < wipe) {
+        draw(b, art, view, scene, true)
+        const { x, y } = flight(talk.current.drawer, w.now), room = place('workshop').x
+        if (numbers.current) placeNumbers(numbers.current, view, size, edge, { x: room + 365 + x - HOME.x, y: STOREY + y - 1 }, c.done)
+      }
 
       const layer = things.current
       if (layer) layer.style.transform = `translate(${-view.x * size.scale}px, ${-view.y * size.scale}px)`
-      const b = bubble.current
-      if (b && w.say) {
+      placeLabel(view, size)
+      const say = bubble.current
+      if (say && w.say) {
         const { box: [x, , bw], sayAt: y = 0 } = spot(w.say.who)
-        const px = (x + bw / 2 - view.x) * size.scale - b.offsetWidth / 2
-        b.style.left = `${Math.max(8, Math.min(window.innerWidth - b.offsetWidth - 8, px))}px`
-        b.style.top = `${Math.max(56, (y - view.y) * size.scale - b.offsetHeight - 10)}px`
+        const px = (x + bw / 2 - view.x) * size.scale - say.offsetWidth / 2
+        say.style.left = `${Math.max(8, Math.min(size.width - say.offsetWidth - 8, px))}px`
+        say.style.top = `${Math.max(56, (y - view.y) * size.scale - say.offsetHeight - 10)}px`
       }
 
-      // React only hears of changes, not of frames.
-      setNear(w.mode === 'use' || w.lane === 'stairs' ? null : nearest(w))
+      // React only hears of changes, not of frames. Before his first step nothing is lit: that is the approved picture.
+      setNear(w.mode === 'use' || w.lane === 'stairs' || w.walked === 0 ? null : nearest(w))
       setLine(w.say)
+      setXray(w.xray)
+      setLog(talk.current.log)
       if (w.walked > 40) setMoved(true)
     }
     raf = requestAnimationFrame(frame)
@@ -135,29 +211,33 @@ export function House() {
       k === 'ArrowLeft' || k === 'a' || k === 'A' ? -1 : k === 'ArrowRight' || k === 'd' || k === 'D' ? 1 : null
     const laneOf = (k: string): Lane | null =>
       k === 'ArrowUp' || k === 'w' || k === 'W' ? 'upper' : k === 'ArrowDown' || k === 's' || k === 'S' ? 'ground' : null
+    /** Once he walks, Enter means what is near him, not what Tab or the mouse was on. */
+    const own = () => { look.current = null; setPointed(null); shown.current.closePanel(false); dropFocus() }
     const down = (e: KeyboardEvent) => {
-      if (e.altKey || e.ctrlKey || e.metaKey) return
+      const { page: reading, asking: open, lit: id } = shown.current
+      if (reading || e.altKey || e.ctrlKey || e.metaKey) return
+      const on = e.target instanceof Element ? e.target : null
       const dir = dirOf(e.key)
       if (dir) {
         e.preventDefault()
-        look.current = null
-        // Once he walks, Enter means what is near him, not the button Tab was on.
-        if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-        if (!held.current.includes(dir)) held.current.push(dir)
+        if (!held.current.includes(dir)) { own(); held.current.push(dir) }
         return
       }
       const to = laneOf(e.key)
       if (to) {
+        // In the robot's log these keys scroll.
+        if (on?.closest('.robot-log') && e.key.startsWith('Arrow')) return
         e.preventDefault()
-        look.current = null
-        if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
-        if (!e.repeat) climb(world.current, to)
+        if (!e.repeat) { own(); climb(world.current, to) }
       } else if (e.key === 'z' || e.key === 'Z') {
-        if (!e.repeat) setWhole((on) => !on)
-      } else if ((e.key === 'Enter' || e.key === ' ') && !(e.target instanceof Element && e.target.closest('button, a'))) {
+        if (!e.repeat) { shown.current.closePanel(false); setWhole((v) => !v) }
+      } else if (e.key === 'x' || e.key === 'X') {
+        if (!e.repeat) world.current.xray = !world.current.xray
+      } else if (e.key === 'Escape') {
+        if (open) { e.preventDefault(); shown.current.closePanel(true) }
+      } else if ((e.key === 'Enter' || e.key === ' ') && !on?.closest('a, .robot-log, button:not(.house-thing)')) {
         e.preventDefault()
-        const id = nearest(world.current)
-        if (id && !e.repeat) goUse(world.current, id)
+        if (id && !e.repeat && !open) { look.current = null; goUse(world.current, id) }
       }
     }
     const up = (e: KeyboardEvent) => { const dir = dirOf(e.key); held.current = held.current.filter((d) => d !== dir) }
@@ -168,76 +248,88 @@ export function House() {
     return () => { window.removeEventListener('keydown', down); window.removeEventListener('keyup', up); window.removeEventListener('blur', drop) }
   }, [])
 
-  // Press the floor and he comes at once; keep the finger down and he follows it.
+  // Press the floor and he comes at once; keep the finger down and he follows it. On the map a tap also brings the near view back.
   const onDown = (e: PointerEvent<HTMLDivElement>) => {
-    if (e.button !== 0 || (e.target as Element).closest('button, a')) return
+    if (e.button !== 0 || cam.current === null || (e.target as Element).closest('button, a')) return
+    const x = cam.current.x + e.clientX / size.scale, y = cam.current.y + e.clientY / size.scale, lane = laneAt(x, y)
+    if (size.map && !onHouse(x, y)) return
     look.current = null
-    drag.current = { x: e.clientX, y: e.clientY, from: performance.now() + 250 }
-    e.currentTarget.setPointerCapture(e.pointerId)
-    if (cam.current === null) return
+    closePanel(false)
     // Ordered here and not only in the frame loop: a quick tap is over before the next frame.
-    const x = cam.current.x + e.clientX / size.scale
-    const lane = laneAt(x, cam.current.y + e.clientY / size.scale)
     walkTo(world.current, x, lane)
     tap.current = { x: Math.round(world.current.goal!.x), y: top(lane) + FLOOR, at: world.current.now }
+    if (size.map) { setWhole(false); return }
+    drag.current = { x: e.clientX, y: e.clientY, from: performance.now() + 250 }
+    e.currentTarget.setPointerCapture(e.pointerId)
   }
   const onMove = (e: PointerEvent) => { if (drag.current) drag.current = { ...drag.current, x: e.clientX, y: e.clientY } }
   const onUp = () => { drag.current = null }
 
-  const use = (id: string, pointer: boolean) => {
+  const use = (id: string, e: MouseEvent) => {
+    if (e.detail > 0) dropFocus()
+    if (asking) { closePanel(false); if (id === 'probe') return }
     look.current = null
     goUse(world.current, id)
-    if (pointer && document.activeElement instanceof HTMLElement) document.activeElement.blur()
   }
+  /** A switch of the page, pressed with a pointer, does not keep the Enter key. */
+  const press = (e: MouseEvent, what: () => void) => { if (e.detail > 0) dropFocus(); what() }
 
   // For scripts/verify-house.mjs: read where he is, never written to by the page.
-  useEffect(() => { Object.assign(window, { __house: { world: world.current, cam: () => cam.current, row: () => rowOf(world.current), scale: size.scale } }) }, [size])
+  useEffect(() => { Object.assign(window, { __house: { world: world.current, spot, talk: talk.current, cam: () => cam.current, row: () => rowOf(world.current), scale: size.scale, whole: size.whole, map: size.map } }) }, [size])
 
   const label = lit ? spot(lit) : null
+  const css: CSSProperties = { width: size.w * size.scale, height: size.h * size.scale, imageRendering: size.k > 1 || size.scale * (window.devicePixelRatio || 1) < 1 ? 'auto' : undefined }
   return (
-    <div className="house" data-near={near ?? undefined} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}>
-      <h1 className="visually-hidden">A house to walk around: two floors, a garden and a flight of stairs</h1>
-      <canvas ref={canvas} width={size.w} height={size.h} style={{ width: size.w * size.scale, height: size.h * size.scale }} aria-hidden="true" />
-      <div className="house-things" ref={things}>
-        {SPOTS.map(({ id, label: name, box, room, lane }) => {
-          const [x, y, w, h] = box
-          const s = size.scale
-          // Small things keep a finger-sized target round their middle.
-          const width = Math.max(TOUCH, w * s)
-          const height = Math.max(TOUCH, h * s)
-          const style: CSSProperties = { left: (x + w / 2) * s - width / 2, top: (y + h / 2) * s - height / 2, width, height }
-          return (
-            <button
-              key={id} type="button" className="house-thing" style={style} data-thing={id}
-              aria-label={`${name}, ${place(room).name}`}
-              onPointerEnter={(e) => e.pointerType === 'mouse' && setPointed(id)}
-              onPointerDown={() => setPointed(id)}
-              onPointerUp={(e) => e.pointerType !== 'mouse' && setPointed(null)}
-              onPointerCancel={() => setPointed(null)}
-              onPointerLeave={() => setPointed((p) => (p === id ? null : p))}
-              onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) { look.current = { x: x + w / 2, row: top(lane) + FLOOR }; setPointed(id) } }}
-              onBlur={() => setPointed((p) => (p === id ? null : p))}
-              onClick={(e) => use(id, e.detail > 0)}
-            />
-          )
-        })}
-        {label && line?.who !== label.id && (
-          <span className="house-label" aria-hidden="true" style={{
-            left: (label.box[0] + label.box[2] / 2) * size.scale,
-            top: label.box[1] * size.scale - 8,
-          }}>
-            {label.label}
-            {near === label.id && <kbd>Enter</kbd>}
-          </span>
-        )}
+    <>
+      <div
+        className="house" data-near={near ?? undefined} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onUp}
+        onFocus={(e) => setElsewhere(!e.target.matches('.house-thing') && e.target.matches(':focus-visible'))} onBlur={() => setElsewhere(false)}
+      >
+        <h1 className="visually-hidden">A house to walk around: two floors, a garden and a flight of stairs</h1>
+        <canvas ref={canvas} width={size.w * size.k} height={size.h * size.k} style={css} aria-hidden="true" />
+        <div className={`house-xray${xray ? ' is-on' : ''}`}>
+          <canvas ref={blueprint} width={size.w * size.k} height={size.h * size.k} style={css} aria-hidden="true" />
+          {!size.map && art && <Numbers last={log.at(-1)} rooms={art.loaded} fps={fps} boxes={numbers} />}
+        </div>
+        <div className="house-things" ref={things}>
+          {!size.map && SPOTS.map(({ id, label: name, box, room, lane }) => {
+            const [x, y, w, h] = box
+            const s = size.scale
+            // Small things keep a finger-sized target round their middle.
+            const width = Math.max(TOUCH, w * s)
+            const height = Math.max(TOUCH, h * s)
+            const style: CSSProperties = { left: (x + w / 2) * s - width / 2, top: (y + h / 2) * s - height / 2, width, height }
+            return (
+              <button
+                key={id} type="button" className="house-thing" style={style} data-thing={id}
+                aria-label={`${name}, ${place(room).name}`}
+                // Only a mouse that really moves: the picture also moves under one that rests.
+                onPointerMove={(e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) setPointed(id) }}
+                onPointerDown={() => setPointed(id)}
+                onPointerUp={(e) => e.pointerType !== 'mouse' && setPointed(null)}
+                onPointerCancel={() => setPointed(null)}
+                onPointerLeave={() => setPointed((p) => (p === id ? null : p))}
+                onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) { look.current = { x: x + w / 2, row: top(lane) + FLOOR }; setPointed(id) } }}
+                onBlur={() => setPointed((p) => (p === id ? null : p))}
+                onClick={(e) => use(id, e)}
+              />
+            )
+          })}
+        </div>
+        {label && line?.who !== label.id && <span ref={tag} className="house-label" aria-hidden="true">{label.label}{!asking && !elsewhere && <kbd>Enter</kbd>}</span>}
+        <p ref={bubble} role="status" className={`house-line${line ? '' : ' is-quiet'}`}>{line?.text}</p>
+        {window.location.protocol !== 'file:' && <a className="nav-btn house-back" href="/">← Back to the site</a>}
+        <div className="house-switches">
+          <button type="button" className="nav-btn house-switch" data-switch="xray" aria-pressed={xray} aria-keyshortcuts="X" onClick={(e) => press(e, () => { world.current.xray = !world.current.xray })}>X-ray</button>
+          <button type="button" className="nav-btn house-switch" data-switch="whole" aria-pressed={whole} aria-keyshortcuts="Z" onClick={(e) => press(e, () => { closePanel(false); setWhole((v) => !v) })}>Whole house</button>
+        </div>
+        <p className={`house-hint${moved || asking || xray || size.map ? ' is-gone' : ''}`}>
+          <span className="for-keys"><kbd>←</kbd> <kbd>→</kbd> walk <kbd>↑</kbd> <kbd>↓</kbd> stairs <kbd>Enter</kbd> use <kbd>Z</kbd> whole house <kbd>X</kbd> x-ray, or click where he should go</span>
+          <span className="for-touch">Tap the floor to walk, tap a thing to use it</span>
+        </p>
       </div>
-      <p ref={bubble} role="status" className={`house-line${line ? '' : ' is-quiet'}`}>{line?.text}</p>
-      {window.location.protocol !== 'file:' && <a className="nav-btn house-back" href="/">← Back to the site</a>}
-      <button type="button" className="nav-btn house-whole" aria-pressed={whole} aria-keyshortcuts="Z" onClick={() => setWhole((on) => !on)}>Whole house</button>
-      <p className={`house-hint${moved ? ' is-gone' : ''}`}>
-        <span className="for-keys"><kbd>←</kbd> <kbd>→</kbd> walk <kbd>↑</kbd> <kbd>↓</kbd> stairs <kbd>Enter</kbd> use <kbd>Z</kbd> whole house, or click where he should go</span>
-        <span className="for-touch">Tap the floor to walk, tap a thing to use it</span>
-      </p>
-    </div>
+      {asking && <RobotPanel panelRef={panel} log={log} room={panelRoom(size, xray)} onAsk={request} onOpen={(p) => openPage(p, inPanel())} onClose={() => closePanel(true)} />}
+      {page && (page.kind === 'gallery' ? <GalleryPanel start={page.picture} onClose={() => setPage(null)} /> : <Paper start={page} onClose={() => setPage(null)} />)}
+    </>
   )
 }

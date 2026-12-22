@@ -1,15 +1,19 @@
 /**
  * Walks through the whole house (house.html) by keyboard and by tap at 1440, 768 and 390 px, with and without reduced
- * motion: into every room and back, up and down the stairs, a change of mind in the middle of them, every thing used.
- * Then the Tab order, the view of the whole house, and the frame rate with a slowed CPU.
+ * motion: into every room and back, up and down the stairs, a change of mind in the middle of them, every thing used and what
+ * it opens closed again. Then the robot's requests, every page a dialog can show, the X-ray, the Tab order, the view of the
+ * whole house at six sizes, and the frame rate with a slowed CPU.
  * The walks run with the page's clock three times as fast (50 ms a frame, the longest step the page allows itself); one
  * walk and the frame rate run at the real pace.
  * Needs: npm install --no-save --package-lock=false playwright
  * Run:   node scripts/verify-house.mjs [URL] [WORDS]   (default: the dev server's /house.html; a file:// URL works;
- *        WORDS runs only the parts whose name holds them, without the frame rate)
+ *        WORDS runs only the parts whose name holds them; `frames` is the frame rate alone, `walks` everything else)
  */
+import { availableParallelism } from 'node:os'
 import { chromium } from 'playwright'
-import { FLOOR, PLACES, STAIRS, top, WALK } from '../src/house/layout.ts'
+import { ALL } from '../src/house/camera.ts'
+import { FLOOR, place, PLACES, STAIRS, STOREY, top, WALK } from '../src/house/layout.ts'
+import { REQUESTS } from '../src/house/robot.ts'
 import { SPOTS } from '../src/house/world.ts'
 
 const url = process.argv[2] ?? 'http://localhost:5179/house.html'
@@ -21,6 +25,7 @@ const check = (ok, message) => { if (!ok) throw Error(message) }
 async function open([width, height, deviceScaleFactor, touch], extra = {}, fast = true) {
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor, hasTouch: touch, isMobile: touch, locale: 'en-US', ...extra })
   const page = await context.newPage()
+  page.setDefaultTimeout(12000)
   page.errors = []
   page.on('pageerror', (e) => page.errors.push(e.message))
   if (fast) await page.addInitScript(() => {
@@ -54,6 +59,24 @@ const state = (page) => page.evaluate(() => { const { world: w } = window.__hous
 const ids = SPOTS.map((s) => s.id)
 const until = (page, fn, arg, timeout = 25000) => page.waitForFunction(fn, arg, { timeout, polling: 'raf' })
 
+/** What the thing has opened is there and has the focus; closes it again. Afterwards the focus is on the thing. */
+async function opened(page, name, s, close) {
+  if (!s.opens) return
+  if (s.opens === 'xray') return until(page, () => document.querySelector('[data-switch=xray]').ariaPressed === String(window.__house.world.xray))
+  const box = s.opens === 'robot' ? '.robot-panel' : 'dialog[open]'
+  await until(page, (b) => document.querySelector(b)?.contains(document.activeElement), box)
+  if (s.opens === 'robot') check(await page.evaluate(() => document.activeElement.dataset.ask === '0'), `${name}: the focus is not on the first request`)
+  else {
+    const said = await page.locator('dialog .paper-title').first().innerText()
+    check(s.label.endsWith(`: ${said}`) || s.opens === 'projects', `${name}: ${s.label} opened ${said}`)
+    const x = await page.evaluate(() => window.__house.world.x)
+    await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(120); await page.keyboard.up('ArrowLeft')
+    check(x === (await page.evaluate(() => window.__house.world.x)), `${name}: he walks behind the dialog`)
+  }
+  await close(box)
+  await page.waitForFunction((b) => !document.querySelector(b), box, { timeout: 5000 })
+  check((await page.evaluate(() => document.activeElement?.dataset?.thing)) === s.id, `${name}: the focus did not come back to ${s.id}`)
+}
 const used = (page, id, before = 0) => until(page, ([i, b]) => (window.__house.world.used[i] ?? 0) > b, [id, before])
 
 async function finish(page, name, looksAway = false) {
@@ -67,14 +90,15 @@ async function finish(page, name, looksAway = false) {
   console.log('ok', name, Object.keys(m.lanes).join('+'))
 }
 
-/** Holds an arrow until he is at `x`, a unit or two past it. */
-async function hold(page, x) {
+/** Holds an arrow until he is at `x`, a unit or two past it; where the key was let go late, back again, as a player would. */
+async function hold(page, x, tries = 4) {
   const s = await state(page)
   if (Math.abs(s.x - x) < 3) return
   const key = s.x < x ? 'ArrowRight' : 'ArrowLeft'
   await page.keyboard.down(key)
   await until(page, ([to, right]) => (right ? window.__house.world.x >= to - 1 : window.__house.world.x <= to + 1), [x, s.x < x])
   await page.keyboard.up(key)
+  if (tries > 1) await hold(page, x, tries - 1)
 }
 const arrived = (page, lane) => until(page, (l) => window.__house.world.lane === l && !window.__house.world.goal, lane)
 async function stairsByKeys(page, to) {
@@ -106,6 +130,7 @@ async function byKeys(size, extra, name, part, fast = true) {
       const before = (await state(page)).used[s.id]
       await page.keyboard.press(s.id === 'lamp' ? 'Space' : 'Enter')
       await used(page, s.id, before)
+      await opened(page, `${name} keys`, s, () => page.keyboard.press('Escape'))
     }
     await hold(page, STAIRS.foot); await page.keyboard.press('Enter'); await arrived(page, 'upper')
     await page.keyboard.press('Enter'); await arrived(page, 'ground')
@@ -166,8 +191,12 @@ async function byTap(size, extra, name, part) {
     await tap(p.x, p.y)
     await arrived(page, 'ground')
     // From one floor straight to a place on the other, where both can be seen.
-    await page.locator('.house-whole').click()
-    await find('upstairs')
+    await page.locator('[data-switch=whole]').click()
+    await until(page, () => window.__house.whole)
+    const map = await page.evaluate(() => window.__house.map)
+    check(map === (size[0] < 1440), `${name}: ${map ? '' : 'not '}a map`)
+    check((await page.locator('.house-thing').count()) === (map ? 0 : ids.length), `${name}: things on the map`)
+    await page.waitForTimeout(400)
     const q = await page.evaluate((row) => { const h = window.__house, c = h.cam(), y = (row - c.y) * h.scale
       // A finger's width off every thing: a touch screen gives a near miss to the button beside it.
       let x = innerWidth * 0.8
@@ -176,6 +205,7 @@ async function byTap(size, extra, name, part) {
     }, FLOOR + 9)
     await tap(q.x, q.y)
     await arrived(page, 'upper')
+    if (map) check(!(await page.evaluate(() => window.__house.whole)), `${name}: the near view did not come back`)
   } else for (const id of ids) {
     const s = SPOTS.find((q) => q.id === id)
     if ((await state(page)).lane !== s.lane) { await press(s.lane === 'upper' ? 'upstairs' : 'downstairs'); await arrived(page, s.lane) }
@@ -183,6 +213,7 @@ async function byTap(size, extra, name, part) {
     await press(id)
     if (s.go) await arrived(page, s.go)
     else await used(page, id, before)
+    await opened(page, `${name} tap`, s, (box) => page.locator(`${box} .house-close`).click())
   }
   await finish(page, `tap ${name} ${part}`)
 }
@@ -202,50 +233,194 @@ async function byTab(size, extra, name) {
   await finish(page, name, true)
 }
 
-/** Z shows both floors at half the scale or, where they do not fit, the largest smaller one, in whole device pixels, and gives the near view back. */
+/** Z shows the whole house, both ends and both floors, sharp or shrunk smoothly; the scale stays while he walks; Z again gives the near view back. */
 async function wholeHouse(size, extra, name) {
   const page = await open(size, extra)
   const near = await page.evaluate(() => window.__house.scale)
   await page.keyboard.press('z')
-  await until(page, (s) => window.__house.scale < s, near)
+  await until(page, () => window.__house.whole)
   await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))))
-  const v = await page.evaluate(() => ({ s: window.__house.scale, y: window.__house.cam().y, h: innerHeight, dpr: devicePixelRatio, on: document.querySelector('.house-whole').getAttribute('aria-pressed') }))
-  const px = v.s * v.dpr
-  check(Math.abs(px - Math.round(px)) < 1e-6 && Math.round(px) === Math.min(Math.max(1, Math.floor(Math.round(near * v.dpr) / 2)), Math.floor((v.h * v.dpr) / (top('ground') + FLOOR + 30))), `${name}: ${px} device pixels per unit`)
-  check(v.y <= 5 && v.y + v.h / v.s >= top('ground') + FLOOR + 30, `${name}: not both floors, ${JSON.stringify(v)}`)
+  const see = () => page.evaluate(() => { const h = window.__house, c = h.cam(), g = document.querySelector('canvas'); return { s: h.scale, map: h.map, x: Math.round(c.x), y: Math.round(c.y), w: innerWidth, h: innerHeight, dpr: devicePixelRatio, k: g.width / Math.ceil(innerWidth / h.scale), smooth: getComputedStyle(g).imageRendering === 'auto', on: document.querySelector('[data-switch=whole]').ariaPressed } })
+  const v = await see(), px = v.s * v.dpr, whole = Math.abs(px - Math.round(px)) < 1e-6
+  check(v.x <= ALL.left && v.x + v.w / v.s >= ALL.right - 1 && v.y <= ALL.top && v.y + v.h / v.s >= ALL.bottom - 1, `${name}: not the whole house, ${JSON.stringify(v)}`)
+  const fits = Math.min((v.w * v.dpr) / (ALL.right - ALL.left), (v.h * v.dpr) / (ALL.bottom - ALL.top)), n = Math.floor(fits)
+  check(n >= 1 && (v.dpr === 1 || n / fits >= 0.85) ? whole && Math.round(px) === n && v.k === 1 && !v.smooth : Math.abs(px - fits) < 1e-6 && v.k === n + 1 && v.smooth, `${name}: ${px} device pixels per unit, ${JSON.stringify(v)}`)
   check(v.on === 'true', `${name}: the button does not say so`)
+  check(v.map === v.s < 0.75 && (await page.locator('.house-thing').count()) === (v.map ? 0 : ids.length) && (!v.map || (await page.locator('.house-numbers').count()) === 0), `${name}: wrong for ${v.map ? 'a map' : 'no map'}`)
+  // Out to the garden's far end: he stays on screen, the scale stays as it is.
+  await hold(page, WALK.ground.min + 4)
+  await page.waitForTimeout(400)
+  check((await see()).s === v.s, `${name}: the scale changed`)
   await page.keyboard.press('Z')
   await until(page, (s) => window.__house.scale === s, near)
+  await finish(page, `${name}, ${px.toFixed(2)} px a unit${v.map ? ', map' : ''}`)
+}
+
+/** Every request of the robot: its lines, its result, and the robot and the cabinet in view all the time. */
+async function requests(size, extra, name) {
+  const page = await open(size, extra)
+  const probe = SPOTS.find((s) => s.id === 'probe')
+  await hold(page, probe.at)
+  await page.keyboard.press('Enter')
+  await until(page, () => document.activeElement?.dataset?.ask === '0')
+  await page.waitForTimeout(500)
+  for (const [i, { label, then, first }] of REQUESTS.entries()) {
+    const n = await page.evaluate(() => window.__house.talk.log.at(-1)?.id ?? 0)
+    if (size[3]) await page.locator(`[data-ask="${i}"]`).tap()
+    else { await page.locator(`[data-ask="${i}"]`).focus(); await page.keyboard.press('Enter') }
+    await page.waitForTimeout(700)
+    // Read together, in one frame.
+    const seen = await page.evaluate(() => { const q = (s) => { const r = document.querySelector(s).getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom } }; return { robot: q('[data-thing=probe]'), cabinet: q('[data-thing=cabinet]'), panel: q('.robot-panel') } })
+    if (first.fn !== 'find_thing') for (const [what, r] of [['robot', seen.robot], ['cabinet', seen.cabinet]])
+      check(r.l >= 0 && r.r <= size[0] && r.t >= 56 && r.b <= seen.panel.t + 1, `${name}: ${what} not in view at "${label}", ${JSON.stringify(seen)}`)
+    await until(page, ([id]) => { const l = window.__house.talk.log; return !window.__house.talk.busy && l.at(-1)?.id === id }, [n + (then ? 2 : 1)])
+    if (first.fn === 'get_cv' || then) {
+      await page.waitForSelector('dialog[open]')
+      await page.keyboard.press('Escape')
+      await page.waitForFunction(() => !document.querySelector('dialog'))
+      check(await page.evaluate((k) => document.activeElement?.dataset?.ask === String(k), i), `${name}: the focus did not come back to "${label}"`)
+    }
+    if (first.fn === 'find_thing') { await until(page, (x) => window.__house.world.x === x && !window.__house.world.goal, SPOTS.find((s) => s.id === 'printer').at); check(await page.locator('.robot-panel').count(), `${name}: the panel closed while he walked for it`) }
+    const text = await page.locator('.robot-call').last().innerText()
+    const want = { find_projects: ['CBPO'], open_case: ['cbpo-mcp'], list_skills: ['6 skills'], get_cv: ['CV'], contact: ['email', 'GitHub', 'LinkedIn'], find_thing: ['workshop, ground floor'] }[first.fn]
+    check(want.every((q) => text.includes(q) || then) && /ms/.test(text), `${name}: "${label}" says ${text}`)
+    const log = await page.evaluate(() => { const l = document.querySelector('.robot-log'), r = l.getBoundingClientRect(), c = l.lastElementChild.getBoundingClientRect(); return { newest: c.top >= r.top - 1 && c.top < r.bottom - 10, wide: l.scrollWidth <= l.clientWidth, note: document.querySelector('.robot-note').getBoundingClientRect().bottom <= innerHeight } })
+    check(log.newest && log.wide && log.note, `${name}: "${label}" ${JSON.stringify(log)}`)
+  }
+  // His own next step closes the panel; Escape would have given the focus back.
+  await page.keyboard.press('ArrowRight')
+  await page.waitForFunction(() => !document.querySelector('.robot-panel'))
+  await finish(page, name)
+}
+
+/** Every page a dialog can show: no sideways scrolling, every step of a case with its own lines, Back and Next. */
+async function pages(size, extra, name) {
+  const page = await open(size, extra)
+  // The paper slides in for a moment; it is measured at rest.
+  const flat = async (what) => check(await page.evaluate(async () => { const d = document.querySelector('dialog'); await new Promise((done) => setTimeout(done, 350)); return d.scrollWidth <= d.clientWidth && d.getBoundingClientRect().right <= innerWidth }), `${name}: ${what} scrolls sideways`)
+  // The thing's own button, as a screen reader presses it.
+  const press = (id) => page.evaluate((i) => document.querySelector(`[data-thing=${i}]`).click(), id)
+  for (const s of SPOTS.filter((q) => q.opens?.startsWith('cbpo'))) {
+    await press(s.id)
+    await page.waitForSelector('dialog[open]')
+    const count = page.locator('.house-turn span'), steps = Number((await count.innerText()).split('/')[1]), lines = new Set()
+    for (let i = 1; i <= steps; i++) {
+      check((await count.innerText()) === `${i} / ${steps}`, `${name}: ${s.id} is not at step ${i}`)
+      lines.add(await page.locator('.house-lines .is-on').innerText())
+      await flat(`${s.id} ${i}`)
+      // By force: the last press is on a button that says it is disabled.
+      await page.locator('.house-turn .btn-next').click({ force: true })
+    }
+    check(lines.size === steps, `${name}: ${s.id} has ${lines.size} texts for ${steps} steps`)
+    check((await count.innerText()) === `${steps} / ${steps}`, `${name}: ${s.id} goes on after the last step`)
+    await page.locator('.house-turn .btn').first().click()
+    check((await count.innerText()) === `${steps - 1} / ${steps}`, `${name}: ${s.id} does not go back`)
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !document.querySelector('dialog'))
+  }
+  await press('laptop')
+  await page.waitForSelector('dialog[open]')
+  const links = page.locator('.house-projects button')
+  for (let i = 0; i < (await links.count()); i++) {
+    const title = await links.nth(i).innerText()
+    await links.nth(i).click()
+    check((await page.locator('dialog .paper-title').innerText()) === title, `${name}: ${title} did not open`)
+    await flat(title)
+    await page.locator('.house-dialog-bar .btn').first().click()
+  }
+  await flat('the list')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('dialog'))
+  // What other rooms may open: lent to the laptop for this page only.
+  for (const [opens, picture, sel, want] of [['suzu', undefined, 'dialog .detail-list', 'CONTRIBUTIONS'], ['case:suzu', undefined, 'dialog .paper-title', 'live on Supabase'], ['cv', undefined, 'dialog .nav-cv', 'Download CV (PDF)'], ['contact', undefined, 'dialog .contact-links', 'LinkedIn'], ['gallery', 'gallery/04-fractured-world.webp', 'dialog .album-number', '03 / ']]) {
+    await page.evaluate(([o, p]) => Object.assign(window.__house.spot('laptop'), { opens: o, picture: p }), [opens, picture])
+    await press('laptop')
+    await page.waitForSelector(sel)
+    check((await page.locator(sel).innerText()).includes(want), `${name}: ${opens} does not show ${want}`)
+    await flat(opens)
+    await page.keyboard.press('Escape')
+    await page.waitForFunction(() => !document.querySelector('dialog'))
+    check((await page.evaluate(() => document.activeElement?.dataset?.thing)) === 'laptop', `${name}: the focus did not come back from ${opens}`)
+  }
+  await finish(page, name)
+}
+
+/** X-ray by its button, the key and the pylon; the numbers on screen and apart, wherever he stands in the workshop. */
+async function xray(size, extra, name) {
+  const page = await open(size, extra)
+  const is = async (on, by) => {
+    await until(page, (v) => window.__house.world.xray === v && document.querySelector('[data-switch=xray]').ariaPressed === String(v) && getComputedStyle(document.querySelector('.house-xray')).clipPath === (v ? 'inset(0px)' : 'inset(0px 100% 0px 0px)'), on, 4000).catch(() => { throw Error(`${name}: X-ray not ${on ? 'on' : 'off'} by ${by}`) })
+  }
+  await page.locator('[data-switch=xray]').click(); await is(true, 'button')
+  await page.keyboard.press('x'); await is(false, 'key')
+  await page.keyboard.press('X'); await is(true, 'key')
+  const { x: room } = place('workshop')
+  await page.waitForTimeout(700)
+  const seen = new Set()
+  for (const x of [20, 74, 141, 200, 260, 338, 396, 440]) {
+    await hold(page, room + x)
+    await page.waitForTimeout(400)
+    const boxes = await page.evaluate(() => [...document.querySelectorAll('.house-numbers p')].filter((p) => getComputedStyle(p).visibility === 'visible').map((p) => { const r = p.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, text: p.innerText } }))
+    for (const [i, a] of boxes.entries()) {
+      seen.add(a.text.split(' ')[0].replace(/\d/, 'n'))
+      check(a.l >= 0 && a.r <= size[0] && a.t >= 0 && a.b <= size[1], `${name}: "${a.text}" leaves the screen at ${x}`)
+      for (const b of boxes.slice(i + 1)) check(a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t, `${name}: "${a.text}" lies over "${b.text}" at ${x}`)
+    }
+  }
+  check(['no', 'build', 'n', 'page'].every((w) => seen.has(w)), `${name}: saw only ${[...seen]}`)
+  await hold(page, SPOTS.find((s) => s.id === 'pylon').at)
+  await page.keyboard.press('Enter'); await is(false, 'pylon')
   await finish(page, name)
 }
 
 /** Between them: every room by keys and by tap, both ways through the hall and over the stairs. */
 const WAY = { far: ['study', 'garden', 'gallery'], near: ['library', 'landing', 'workshop'] }
 const calm = { reducedMotion: 'reduce' }
+const ONLY = process.argv[3] ?? ''
 const jobs = [
   ['keys 1440 real pace near', () => byKeys(SIZES[0], {}, '1440 real pace', 'near', false)],
   ...SIZES.flatMap((s) => [{}, calm].flatMap((e) => ['far', 'near', 'things'].flatMap((part) => [['keys', byKeys], ['tap', byTap]].map(([how, go]) => { const n = `${s[0]}${e === calm ? ' reduced motion' : ''}`; return [`${how} ${n} ${part}`, () => go(s, e, n, part)] })))),
-  ...SIZES.map((s) => [`whole house ${s[0]}`, () => wholeHouse(s, {}, `whole house ${s[0]}`)]),
+  ...[SIZES[0], [1920, 1080, 1, false], [1440, 900, 2, false], ...SIZES.slice(1), [844, 390, 3, true]].map((s) => { const n = `whole house ${s[0]}@${s[2]}`; return [n, () => wholeHouse(s, {}, n)] }),
+  ...SIZES.flatMap((s) => [{}, calm].map((e) => { const n = `requests ${s[0]}${e === calm ? ' reduced motion' : ''}`; return [n, () => requests(s, e, n)] })),
+  ...SIZES.flatMap((s) => [[`pages ${s[0]}`, () => pages(s, {}, `pages ${s[0]}`)], [`x-ray ${s[0]}`, () => xray(s, {}, `x-ray ${s[0]}`)]]),
+  ['x-ray 390 reduced motion', () => xray(SIZES[2], calm, 'x-ray 390 reduced motion')],
   ['tab order 1440', () => byTab(SIZES[0], {}, 'tab order 1440')], ['tab order 390 reduced motion', () => byTab(SIZES[2], calm, 'tab order 390 reduced motion')],
-].filter(([name]) => name.includes(process.argv[3] ?? ''))
+].filter(([name]) => ONLY === '' || ONLY === 'walks' || name.includes(ONLY))
 const failed = []
-// Eight at a time: enough to be quick, few enough that every page keeps its frame rate.
-await Promise.all(Array.from({ length: 8 }, async () => {
+// Two for three cores, sixteen at most: enough to be quick, few enough that every page keeps its frame rate.
+await Promise.all(Array.from({ length: Math.max(4, Math.min(16, Math.floor(availableParallelism() / 1.5))) }, async () => {
   for (let job; (job = jobs.shift());) await job[1]().catch((e) => { failed.push(e); console.error('FAIL', job[0], e.message.split('\n')[0], e.stack.match(/verify-house.mjs:\d+/g)?.join(' < ')) })
 }))
 
-// Alone, so the walks above do not share the CPU it slows down.
-for (const [size, rate, whole] of process.argv[3] ? [] : [[SIZES[0], 6, false], [SIZES[0], 6, true], [SIZES[2], 6, false]]) {
+// Alone, so the walks above do not share the CPU it slows down. `least`: frames a second; without it 95 % of the frames must keep 60 a second.
+const probeAt = SPOTS.find((s) => s.id === 'probe').at
+const RATES = [
+  ['near view', SIZES[0]], ['near view', SIZES[2]], ['whole house', SIZES[0], { keys: 'z', least: 50 }],
+  ['near view, x-ray', SIZES[0], { keys: 'x' }], ['near view, x-ray', SIZES[2], { keys: 'x' }], ['whole house, x-ray', SIZES[0], { keys: 'xz', least: 50 }], ['whole house, x-ray', SIZES[2], { keys: 'xz', least: 50 }],
+  ['robot in flight', SIZES[0], { fly: true }], ['robot in flight', SIZES[2], { fly: true }],
+]
+for (const [what, size, { keys = '', fly = false, least = 0 } = {}] of ONLY === '' || ONLY === 'frames' ? RATES : []) {
   const page = await open(size, {}, false)
-  if (whole) await page.keyboard.press('z')
+  for (const k of keys) await page.keyboard.press(k)
+  if (fly) { await hold(page, probeAt); await page.keyboard.press('Enter'); await page.waitForSelector('.robot-panel') }
+  await page.waitForTimeout(700)
   const cdp = await page.context().newCDPSession(page)
-  await cdp.send('Emulation.setCPUThrottlingRate', { rate })
-  await page.keyboard.down('ArrowLeft')
-  const f = await page.evaluate(() => new Promise((done) => {
-    const at = []; const go = (t) => { at.push(t); at.length < 300 ? requestAnimationFrame(go) : done(at.slice(1).map((v, i) => v - at[i]).sort((a, b) => a - b)) }
+  await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 })
+  if (!fly) await page.keyboard.down('ArrowLeft')
+  const f = await page.evaluate((flying) => new Promise((done) => {
+    const at = []; let ask = 0
+    const go = (t) => {
+      at.push(t)
+      // One request after the other, each as soon as the last is done.
+      if (flying && !window.__house.talk.busy) document.querySelector(`[data-ask="${[0, 2, 4][ask++ % 3]}"]`).click()
+      at.length < 300 ? requestAnimationFrame(go) : done(at.slice(1).map((v, i) => v - at[i]).sort((a, b) => a - b))
+    }
     requestAnimationFrame(go)
-  }))
-  console.log(`frames at ${size[0]} px${whole ? ', whole house' : ''}, CPU ${rate}x slower: ${(1000 / (f.reduce((a, b) => a + b) / f.length)).toFixed(0)} fps, 95% within ${f[Math.floor(f.length * 0.95)].toFixed(1)} ms, worst ${f.at(-1).toFixed(1)} ms`)
+  }), fly)
+  const fps = 1000 / (f.reduce((a, b) => a + b) / f.length), p95 = f[Math.floor(f.length * 0.95)]
+  const ok = least ? fps >= least : p95 <= 17
+  console.log(ok ? 'ok' : 'FAIL', `frames ${what}, ${size[0]} px, CPU 6x slower: ${fps.toFixed(0)} fps, 95% within ${p95.toFixed(1)} ms, worst ${f.at(-1).toFixed(1)} ms`)
+  if (!ok) failed.push(what)
   await page.context().close()
 }
 await browser.close()

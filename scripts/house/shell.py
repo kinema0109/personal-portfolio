@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 from PIL import Image
 from export import HOUSE, NIGHT, PLAN, ROOMS, export, save
-from hand import FIX, MAT, RAMP, Pic, compose, doorway, frame, mask, posts, rgb
+from hand import FIX, MAT, RAMP, XBLUE, XLEAD, XSTEPS, Pic, compose, doorway, frame, mask, posts, rgb
 
 STOREY, FLOOR, HEIGHT, S, END = PLAN['STOREY'], PLAN['FLOOR'], PLAN['HEIGHT'], PLAN['STAIRS'], PLAN['WORLD']['to']
 LEFT, RIGHT, HALL, LAWN = PLAN['WALLS']['left'], PLAN['WALLS']['right'], ROOMS['hall'], 206         # LAWN: the row of the ground floor where grass meets sky
@@ -98,4 +98,4 @@ if __name__ == '__main__':
     for n, p in ROOMS.items():
         if not (here / f'{n}.py').exists(): export(n, empty(p))
     stairs(); roof(); night()
-    (HOUSE / 'art' / 'colours.json').write_text(json.dumps({k: MAT[k] for k in ('sky', 'grass', 'glow', 'data', 'data2')}) + '\n', 'utf8', newline='\n')
+    (HOUSE / 'art' / 'colours.json').write_text(json.dumps({**{k: MAT[k] for k in ('sky', 'grass', 'glow', 'data', 'data2')}, 'lead': XLEAD, 'xsteps': XSTEPS, 'xblue': XBLUE}) + '\n', 'utf8', newline='\n')

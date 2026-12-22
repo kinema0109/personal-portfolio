@@ -1,48 +1,50 @@
 /**
- * The walkable workshop without its pictures: where things stand, how Thọ walks to them and what happens
- * when he uses them. No DOM here, so tests/house.test.ts can walk him through it.
- * All positions are scene units; one unit is one art pixel, counted from the top left of the room picture.
+ * The walkable house without its pictures: where things stand, how Thọ walks to them, also by the stairs, and what
+ * happens when he uses them. No DOM here, so tests/house.test.ts can walk him through it. All positions are scene units.
  */
-export type Thing = 'sparxie' | 'seer' | 'lamp'
+import { climbed, FLOOR, place, PLACES, STAIRS, stairY, top, WALK, type Lane, type RoomId } from './layout.ts'
+import { THINGS } from './rooms/things.ts'
 
-interface Spot {
-  id: Thing
+/** One thing he can use, as its room describes it. Positions count from the room's own top left corner. */
+export interface RoomThing {
+  /** Unique in the whole house. */
+  id: string
   label: string
   /** Outer bounds of the art; the button and the label sit on it. */
   box: readonly [x: number, y: number, w: number, h: number]
   /** Where he stands to use it, and which way he looks. */
   at: number
   face: 1 | -1
+  /** A short line, said after the action has begun; `sayAt` is the row it is said from, if not the top of the box. */
+  say?: string
+  sayAt?: number
+  /** The stairs: using them takes him to this floor instead of holding his hand out. */
+  go?: Lane
 }
+export interface Spot extends RoomThing { room: RoomId; lane: Lane }
 
-/** The finished part of the house, and how far he may walk in it: the edges less half his width. */
-export const ROOM = { w: 360, h: 225 } as const
-export const WALK = { min: 16, max: 344 } as const
-
-/** In tab order: left to right. Later ones lie over earlier ones. */
-export const SPOTS: readonly Spot[] = [
-  { id: 'sparxie', label: 'Sparxie', box: [76, 74, 21, 52], at: 114, face: -1 },
-  { id: 'seer', label: 'Grey Seer', box: [196, 107, 77, 82], at: 182, face: 1 },
-  { id: 'lamp', label: 'Lamp', box: [259, 77, 62, 28], at: 334, face: -1 },
-]
-export const spot = (id: Thing) => SPOTS.find((s) => s.id === id)!
+/** Every thing in world units, room by room in Tab order. Later ones lie over earlier ones. */
+export const SPOTS: readonly Spot[] = PLACES.flatMap((p) => THINGS[p.id].map((t): Spot => ({
+  ...t, room: p.id, lane: p.lane, at: t.at + p.x, box: [t.box[0] + p.x, t.box[1] + top(p.lane), t.box[2], t.box[3]],
+  sayAt: (t.sayAt ?? t.box[1]) + top(p.lane),
+})))
+export const spot = (id: string) => SPOTS.find((s) => s.id === id)!
 
 export const SPEED = 50
+/** Along x on the stairs: 0.28 s a tread. */
+export const CLIMB = 32
 /** Ground covered by one drawn walk frame: the drawn feet move back this far from one frame to the next. */
 export const STRIDE = 5
 /** How long he holds his hand out, and when within that the thing answers. */
 const USE_MS = 520
 const USE_HIT = 220
-
-/** Short lines, said after the action has begun. */
-const LINES = {
-  sparxie: 'Chat voted for the top shelf.',
-  seer: 'If it smears, the brush betrayed me.',
-} as const
+const REACH = 24
 
 export interface World {
   now: number
   x: number
+  /** The floor he walks on, or the stairs between them. */
+  lane: Lane | 'stairs'
   face: 1 | -1
   mode: 'stand' | 'walk' | 'use'
   /** When the present mode began. */
@@ -50,50 +52,73 @@ export interface World {
   /** Distance walked, which picks the walk frame. */
   walked: number
   /** A place to walk to, and what to use there. */
-  goal: { x: number; use: Thing | null } | null
-  using: Thing | null
+  goal: { x: number; lane: Lane | 'stairs'; use: string | null } | null
+  using: string | null
   hit: boolean
-  lamp: boolean
-  /** When each thing was last used; the drawing plays its reaction from this. */
-  reacted: Partial<Record<Thing, number>>
-  say: { who: Thing; text: string; until: number } | null
+  /** How often each thing was used, and when last. A thing that switches is on while its count is even. */
+  used: Record<string, number>
+  reacted: Record<string, number>
+  say: { who: string; text: string; until: number } | null
 }
 
 export const newWorld = (): World => ({
-  now: 0, x: 182, face: 1, mode: 'stand', since: 0, walked: 0, goal: null, using: null, hit: false,
-  lamp: true, reacted: {}, say: null,
+  now: 0, x: place('workshop').x + 53, lane: 'ground', face: 1, mode: 'stand', since: 0, walked: 0, goal: null, using: null,
+  hit: false, used: {}, reacted: {}, say: null,
 })
+export const isOn = (w: World, id: string) => (w.used[id] ?? 0) % 2 === 0
 
-const clampX = (x: number) => Math.max(WALK.min, Math.min(WALK.max, x))
+/** The row under his shoes. */
+export const rowOf = (w: World) => (w.lane === 'stairs' ? stairY(w.x) : top(w.lane) + FLOOR)
+const END: Record<Lane, number> = { ground: STAIRS.foot, upper: STAIRS.top }
 const enter = (w: World, mode: World['mode']) => { w.mode = mode; w.since = w.now }
 
-/** Walk to a place on the floor. */
-export function walkTo(w: World, x: number) {
-  w.goal = { x: clampX(x), use: null }
+/** Walk to a place on either floor, by the stairs if need be. */
+export function walkTo(w: World, x: number, lane: Lane) {
+  w.goal = { x: Math.max(WALK[lane].min, Math.min(WALK[lane].max, x)), lane, use: null }
 }
 
-/** Walk to a thing and use it. */
-export function goUse(w: World, id: Thing) {
-  w.goal = { x: spot(id).at, use: id }
+/** Walk to a thing and use it; for the stairs, take them. */
+export function goUse(w: World, id: string) {
+  const s = spot(id)
+  if (s.go) walkTo(w, END[s.go], s.go)
+  else w.goal = { x: s.at, lane: s.lane, use: id }
 }
+
+/** Measured to the thing as well as to its standing place, so standing right in front counts. */
+const away = (w: World, s: Spot) => (w.lane !== s.lane ? Infinity : Math.min(Math.abs(w.x - s.at), Math.abs(w.x - (s.box[0] + s.box[2] / 2)) + 4))
 
 /** What Enter would use from here: the thing whose standing place is nearest and within reach. */
-export function nearest(w: World): Thing | null {
-  let best: Thing | null = null
-  let reach = 24
+export function nearest(w: World): string | null {
+  let best: string | null = null
+  let reach = REACH
   for (const s of SPOTS) {
-    // Measured to the thing as well as to its standing place, so standing right in front counts.
-    const d = Math.min(Math.abs(w.x - s.at), Math.abs(w.x - (s.box[0] + s.box[2] / 2)) + 4)
+    const d = away(w, s)
     if (d < reach) { reach = d; best = s.id }
   }
   return best
 }
 
+/** Up or Down: takes the stairs from their foot or their top, and changes his mind in the middle of them. */
+export function climb(w: World, to: Lane) {
+  if (w.lane === to) { if (w.goal && w.goal.lane !== to) w.goal = null }
+  else if (w.lane === 'stairs' || SPOTS.some((s) => s.go === to && away(w, s) < REACH)) walkTo(w, END[to], to)
+}
+
+/** Let go of the arrow on the stairs: he finishes the step he is on, so he never stands between two treads. */
+function settle(w: World) {
+  const up = w.face === -1
+  const tread = (up ? Math.ceil : Math.floor)(climbed(w.x) / STAIRS.tread)
+  if (tread <= 0) walkTo(w, END.ground, 'ground')
+  else if (tread >= 19) walkTo(w, END.upper, 'upper')
+  else w.goal = { x: w.x + climbed(w.x) - tread * STAIRS.tread, lane: 'stairs', use: null }
+}
+
 /** The moment his hand reaches the thing. */
-function react(w: World, id: Thing) {
+function react(w: World, id: string) {
   w.reacted[id] = w.now
-  if (id === 'lamp') w.lamp = !w.lamp
-  else w.say = { who: id, text: LINES[id], until: w.now + 3600 }
+  w.used[id] = (w.used[id] ?? 0) + 1
+  const { say } = spot(id)
+  if (say) w.say = { who: id, text: say, until: w.now + 3600 }
 }
 
 /** Advances the house by `ms`; `push` is the held arrow key (-1, 0 or 1). */
@@ -110,31 +135,35 @@ export function step(w: World, ms: number, push: -1 | 0 | 1) {
     w.using = null
     enter(w, 'stand')
   }
+  if (push === 0 && !w.goal && w.lane === 'stairs' && w.mode === 'walk') settle(w)
 
-  const dir = push !== 0 ? push : w.goal ? (Math.sign(w.goal.x - w.x) as -1 | 0 | 1) : 0
-  if (dir !== 0) {
-    const want = (SPEED * ms) / 1000
-    const left = push !== 0 ? Infinity : Math.abs(w.goal!.x - w.x)
-    const next = clampX(w.x + dir * Math.min(want, left))
-    const moved = Math.abs(next - w.x)
-    w.x = next
+  // The floor this move ends on, and how far it goes on the one he is on.
+  const on = w.lane
+  const to = push !== 0 ? (on === 'stairs' ? (push < 0 ? 'upper' : 'ground') : on) : w.goal?.lane
+  if (to === undefined) { if (w.mode === 'walk') enter(w, 'stand'); return }
+  const end = on !== to ? END[on === 'stairs' ? (to as Lane) : on]
+    : w.goal ? w.goal.x : push < 0 ? WALK[on as Lane].min : WALK[on as Lane].max
+
+  const left = Math.abs(end - w.x)
+  if (left > 0) {
+    const want = ((on === 'stairs' ? CLIMB : SPEED) * ms) / 1000
+    w.face = end > w.x ? 1 : -1
+    const moved = Math.min(want, left)
+    w.x = moved === left ? end : w.x + w.face * moved
     w.walked += moved
-    w.face = dir
-    if (moved === 0) { if (w.mode === 'walk') enter(w, 'stand') } else if (w.mode !== 'walk') enter(w, 'walk')
-    if (push !== 0 || left > want) return
+    if (w.mode !== 'walk') enter(w, 'walk')
+    if (left > want) return
   }
-  if (w.goal) {
-    const { use } = w.goal
-    w.goal = null
-    if (use) {
-      w.face = spot(use).face
-      w.using = use
-      w.hit = false
-      enter(w, 'use')
-      return
-    }
-  }
-  if (w.mode === 'walk') enter(w, 'stand')
+  if (on !== to) { w.lane = on === 'stairs' ? to : 'stairs'; return }
+  if (push !== 0) { w.face = push; if (left === 0 && w.mode === 'walk') enter(w, 'stand'); return }
+  const { use } = w.goal!
+  w.goal = null
+  if (use) {
+    w.face = spot(use).face
+    w.using = use
+    w.hit = false
+    enter(w, 'use')
+  } else if (w.mode === 'walk') enter(w, 'stand')
 }
 
 /** The drawn walk frame, and how far (-2..2) he has moved past the moment it was drawn for. */
@@ -147,3 +176,15 @@ export function walkPose(walked: number): { frame: number; past: number } {
 export const HIP = 46
 const ANKLE = 66
 export const lean = (row: number, past: number) => Math.round(-past * Math.max(0, Math.min(1, (row - HIP) / (ANKLE - HIP)))) + 0
+
+/**
+ * The drawn climb frame at whole unit `x`, one per unit of floor, or null where the stairs are still level floor.
+ * Six groups of nine are drawn: first tread, second, any even one, any odd one, last tread, floor; going down has its own six.
+ */
+export function climbPose(x: number, face: 1 | -1): number | null {
+  const n = face === -1 ? climbed(x) : 19 * STAIRS.tread - climbed(x)
+  if (n < 0 || n >= 20 * STAIRS.tread) return null
+  const tread = Math.floor(n / STAIRS.tread)
+  const group = tread < 2 ? tread : tread > 17 ? tread - 14 : 2 + (tread % 2)
+  return (face === -1 ? 0 : 54) + group * STAIRS.tread + (n % STAIRS.tread)
+}

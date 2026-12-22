@@ -1,60 +1,141 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { goUse, HIP, lean, nearest, newWorld, SPOTS, step, STRIDE, WALK, walkPose, walkTo, type Thing, type World } from '../src/house/world.ts'
+import { climbed, FLOOR, PLACES, rise, STAIRS, stairY, STOREY, top, WALK, type Lane } from '../src/house/layout.ts'
+import { climb, climbPose, goUse, HIP, isOn, lean, nearest, newWorld, rowOf, SPOTS, step, STRIDE, walkPose, walkTo, type World } from '../src/house/world.ts'
 
-const run = (w: World, ms: number, push: -1 | 0 | 1 = 0) => { for (let t = 0; t < ms; t += 16) step(w, 16, push) }
+/** Every step of every test: inside the house, on a floor or on the stairs, and no jump. */
+function tick(w: World, push: -1 | 0 | 1 = 0) {
+  const x = w.x, y = rowOf(w)
+  step(w, 16, push)
+  if (w.lane === 'stairs') assert.ok(w.x >= STAIRS.top && w.x <= STAIRS.foot, `on the stairs at ${w.x}`)
+  else assert.ok(w.x >= WALK[w.lane].min && w.x <= WALK[w.lane].max, `out of the house at ${w.x}`)
+  assert.ok(Math.abs(w.x - x) <= 1 && Math.abs(rowOf(w) - y) <= 2, `jumped from ${x},${y} to ${w.x},${rowOf(w)}`)
+}
+const run = (w: World, ms: number, push: -1 | 0 | 1 = 0) => { for (let t = 0; t < ms; t += 16) tick(w, push) }
+const until = (w: World, done: () => boolean, push: -1 | 0 | 1 = 0) => { let n = 0; while (!done()) { assert.ok(n++ < 6000, 'stuck'); tick(w, push) } }
+const middle = (id: string) => { const p = PLACES.find((q) => q.id === id)!; return { x: p.x + p.w / 2, lane: p.lane } }
+/** The way a player with only the keyboard goes. */
+function byKeys(w: World, to: { x: number; lane: Lane }) {
+  if (w.lane !== to.lane) {
+    const end = w.lane === 'ground' ? STAIRS.foot : STAIRS.top
+    until(w, () => Math.abs(w.x - end) < 5, w.x < end ? 1 : -1)
+    climb(w, to.lane)
+    until(w, () => w.lane === to.lane && !w.goal)
+  }
+  until(w, () => Math.abs(w.x - to.x) < 2, w.x < to.x ? 1 : -1)
+}
 
-test('he reaches and uses every thing from either end of the room', () => {
-  for (const start of [WALK.min, WALK.max])
-    for (const { id, face } of SPOTS) {
+test('from every room to every other room, by tap and by keys', () => {
+  for (const a of PLACES) for (const b of PLACES) if (a !== b) for (const keys of [false, true]) {
+    const w = newWorld(), from = middle(a.id), to = middle(b.id)
+    w.x = from.x; w.lane = from.lane
+    if (keys) byKeys(w, to)
+    else { walkTo(w, to.x, to.lane); until(w, () => !w.goal); assert.equal(w.x, to.x) }
+    assert.equal(w.lane, to.lane, `${a.id} to ${b.id}`)
+  }
+})
+
+test('a change of mind anywhere on the stairs, by keys, by tap and by the arrows', () => {
+  for (const [from, to] of [['ground', 'upper'], ['upper', 'ground']] as const)
+    for (let after = 0; after < 5400; after += 180) for (const how of ['keys', 'tap', 'arrows']) {
       const w = newWorld()
-      w.x = start
-      goUse(w, id)
-      run(w, 9000)
-      assert.ok(w.reacted[id] !== undefined, `${id} from ${start}`)
-      assert.equal(w.goal, null)
-      assert.equal(w.face, face)
+      w.lane = from; w.x = from === 'ground' ? STAIRS.foot : STAIRS.top
+      climb(w, to); run(w, after)
+      if (how === 'keys') climb(w, from)
+      else if (how === 'tap') walkTo(w, middle('workshop').x, from)
+      else { const back = from === 'ground' ? 1 : -1; tick(w, back); until(w, () => w.lane === from, back) }
+      until(w, () => !w.goal && w.mode === 'stand')
+      assert.equal(w.lane, from)
     }
 })
 
-test('the edges stop him, held key or tap', () => {
+test('let go of the arrow on the stairs and he stops with his feet on the treads', () => {
+  for (let ms = 400; ms < 5000; ms += 70) for (const push of [-1, 1] as const) {
+    const w = newWorld()
+    w.lane = 'stairs'; w.x = push < 0 ? STAIRS.foot : STAIRS.top
+    run(w, ms, push); run(w, 700)
+    assert.equal(w.mode, 'stand')
+    if (w.lane === 'stairs') assert.ok(Math.abs(climbed(w.x) / STAIRS.tread - Math.round(climbed(w.x) / STAIRS.tread)) < 1e-6)
+  }
+})
+
+test('the flight joins both floors, and Up and Down only work at its ends', () => {
+  assert.equal(stairY(STAIRS.foot), STOREY + FLOOR)
+  assert.equal(stairY(STAIRS.top), FLOOR)
+  assert.equal(rise(19), top('ground') - top('upper'))
   const w = newWorld()
-  run(w, 9000, 1)
-  assert.equal(w.x, WALK.max)
-  assert.equal(w.mode, 'stand')
-  run(w, 9000, -1)
-  assert.equal(w.x, WALK.min)
-  walkTo(w, 99999)
-  run(w, 9000)
-  assert.equal(w.x, WALK.max)
+  w.x = middle('study').x
+  climb(w, 'upper'); assert.equal(w.goal, null)
+  w.x = STAIRS.foot; climb(w, 'ground'); assert.equal(w.goal, null)
+  for (const face of [1, -1] as const) for (let x: number = STAIRS.top; x <= STAIRS.foot; x++) {
+    const n = climbPose(x, face)
+    assert.ok(n === null || (n >= 0 && n < 108))
+    if (n === null) assert.ok(rowOf({ ...w, lane: 'stairs', x }) % STOREY === FLOOR, `a walk frame between the floors at ${x}`)
+  }
+})
+
+test('he reaches and uses every thing from the far ends of both floors', () => {
+  for (const lane of ['ground', 'upper'] as const) for (const x of [WALK[lane].min, WALK[lane].max]) for (const s of SPOTS) {
+    const w = newWorld()
+    w.lane = lane; w.x = x
+    goUse(w, s.id)
+    until(w, () => (s.go ? !w.goal : w.reacted[s.id] !== undefined))
+    if (s.go) assert.equal(w.lane, s.go)
+    else { run(w, 800); assert.equal(w.face, s.face); assert.equal(w.goal, null) }
+  }
+})
+
+test('the ends of each floor stop him, held key or tap', () => {
+  for (const lane of ['ground', 'upper'] as const) for (const push of [1, -1] as const) {
+    const w = newWorld(), end = push > 0 ? WALK[lane].max : WALK[lane].min
+    w.lane = lane; w.x = middle(lane === 'ground' ? 'hall' : 'landing').x
+    until(w, () => w.x === end, push); run(w, 100, push)
+    assert.equal(w.mode, 'stand')
+    walkTo(w, push * -99999, lane); until(w, () => !w.goal)
+    assert.equal(w.x, push > 0 ? WALK[lane].min : WALK[lane].max)
+  }
 })
 
 test('a new order mid-way always wins, so he is never stuck', () => {
   const w = newWorld()
-  const all = SPOTS.map((s) => s.id)
   for (let i = 0; i < 400; i++) {
-    goUse(w, all[(i * 7) % all.length])
-    run(w, (i * 137) % 1900)
+    if (i % 3) goUse(w, SPOTS[(i * 7) % SPOTS.length].id)
+    else walkTo(w, (i * 311) % 1500, i % 2 ? 'upper' : 'ground')
+    run(w, (i * 137) % 2900)
     if (i % 5 === 0) run(w, 200, i % 2 ? 1 : -1)
+    if (i % 7 === 0) climb(w, i % 2 ? 'upper' : 'ground')
   }
   goUse(w, 'lamp')
-  run(w, 9000)
+  until(w, () => w.mode === 'use')
   assert.equal(w.x, SPOTS.find((s) => s.id === 'lamp')!.at)
 })
 
-test('every thing can be the one Enter uses', () => {
-  const seen = new Set<Thing | null>()
+test('every thing can be the one Enter uses, and stands inside its own room', () => {
+  const seen = new Set<string | null>()
   const w = newWorld()
-  for (let x: number = WALK.min; x <= WALK.max; x++) { w.x = x; seen.add(nearest(w)) }
-  for (const { id } of SPOTS) assert.ok(seen.has(id), id)
+  for (const lane of ['ground', 'upper'] as const) { w.lane = lane; for (let x = WALK[lane].min; x <= WALK[lane].max; x++) { w.x = x; seen.add(nearest(w)) } }
+  assert.equal(new Set(SPOTS.map((s) => s.id)).size, SPOTS.length)
+  for (const s of SPOTS) {
+    const p = PLACES.find((q) => q.id === s.room)!
+    assert.ok(seen.has(s.id), s.id)
+    assert.ok(s.box[0] >= p.x && s.box[0] + s.box[2] <= p.x + p.w && s.box[1] >= top(p.lane) && s.box[1] + s.box[3] <= top(p.lane) + STOREY, `${s.id} leaves the ${p.name}`)
+    assert.ok(s.at >= WALK[s.lane].min && s.at <= WALK[s.lane].max, `${s.id} is used from outside`)
+  }
+})
+
+test('the rooms of a floor stand side by side without a gap', () => {
+  for (const lane of ['ground', 'upper'] as const) {
+    const rooms = PLACES.filter((p) => p.lane === lane).sort((a, b) => a.x - b.x)
+    rooms.slice(1).forEach((p, i) => assert.equal(p.x, rooms[i].x + rooms[i].w))
+  }
 })
 
 test('the lamp goes off and on again', () => {
   const w = newWorld()
-  goUse(w, 'lamp'); run(w, 5000)
-  assert.equal(w.lamp, false)
+  goUse(w, 'lamp'); run(w, 8000)
+  assert.equal(isOn(w, 'lamp'), false)
   goUse(w, 'lamp'); run(w, 2000)
-  assert.equal(w.lamp, true)
+  assert.equal(isOn(w, 'lamp'), true)
 })
 
 test('the legs lean back as far as he has moved on, the hips not at all', () => {

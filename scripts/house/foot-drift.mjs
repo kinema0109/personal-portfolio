@@ -1,34 +1,41 @@
 /**
  * Prints how far the planted shoe drifts over the floor while he walks. Reads the shoe from the atlas pixels and
  * places it with the page's own rules, step by step as a 60 Hz screen would draw it. Fails above 1 unit.
+ * Then every unit of the stairs, up and down: how far the shoe he stands on is off its tread. Fails above 2 units.
  * Run: node scripts/house/foot-drift.mjs
  */
 import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
-import { lean, newWorld, step, STRIDE, walkPose } from '../../src/house/world.ts'
+import { FLOOR, rise, STAIRS, stairY, STOREY } from '../../src/house/layout.ts'
+import { climbPose, lean, newWorld, step, STRIDE, walkPose } from '../../src/house/world.ts'
 
 const art = new URL('../../src/house/art/', import.meta.url)
-const png = readFileSync(new URL('house-atlas.png', art))
-const { sprites } = JSON.parse(readFileSync(new URL('house-atlas.json', art), 'utf8'))
-let W, H, bpp, trns, idat = []
-for (let p = 8; p < png.length;) {
-  const n = png.readUInt32BE(p), type = png.toString('latin1', p + 4, p + 8), d = png.subarray(p + 8, p + 8 + n)
-  if (type === 'IHDR') { W = d.readUInt32BE(0); H = d.readUInt32BE(4); if (d[8] !== 8 || d[9] !== 6) throw Error('expected an 8-bit RGBA atlas'); bpp = 4 }
-  if (type === 'IDAT') idat.push(d)
-  p += n + 12
+const sprites = JSON.parse(readFileSync(new URL('tho.json', art), 'utf8'))
+/** An 8-bit RGBA PNG as { w, solid(x, y) }. */
+function read(name) {
+  const png = readFileSync(new URL(name, art)), idat = []
+  let W, H
+  for (let p = 8; p < png.length;) {
+    const n = png.readUInt32BE(p), type = png.toString('latin1', p + 4, p + 8), d = png.subarray(p + 8, p + 8 + n)
+    if (type === 'IHDR') { W = d.readUInt32BE(0); H = d.readUInt32BE(4); if (d[8] !== 8 || d[9] !== 6) throw Error(`expected an 8-bit RGBA ${name}`) }
+    if (type === 'IDAT') idat.push(d)
+    p += n + 12
+  }
+  const bpp = 4, raw = inflateSync(Buffer.concat(idat)), px = Buffer.alloc(W * H * bpp), line = W * bpp
+  for (let y = 0; y < H; y++) for (let i = 0; i < line; i++) {
+    const f = raw[y * (line + 1)], a = i >= bpp ? px[y * line + i - bpp] : 0, b = y ? px[(y - 1) * line + i] : 0, c = y && i >= bpp ? px[(y - 1) * line + i - bpp] : 0
+    const q = a + b - c, pa = Math.abs(q - a), pb = Math.abs(q - b), pc = Math.abs(q - c)
+    px[y * line + i] = raw[y * (line + 1) + 1 + i] + [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][f]
+  }
+  return (x, y) => px[y * line + x * bpp + 3] > 0
 }
-const raw = inflateSync(Buffer.concat(idat)), px = Buffer.alloc(W * H * bpp), line = W * bpp
-for (let y = 0; y < H; y++) for (let i = 0; i < line; i++) {
-  const f = raw[y * (line + 1)], a = i >= bpp ? px[y * line + i - bpp] : 0, b = y ? px[(y - 1) * line + i] : 0, c = y && i >= bpp ? px[(y - 1) * line + i - bpp] : 0
-  const q = a + b - c, pa = Math.abs(q - a), pb = Math.abs(q - b), pc = Math.abs(q - c)
-  px[y * line + i] = raw[y * (line + 1) + 1 + i] + [0, a, b, (a + b) >> 1, pa <= pb && pa <= pc ? a : pb <= pc ? b : c][f]
-}
+const walk = read('tho.png'), climb = read('climb.png')
 
 /** Left and right end of the sole on `row` of a walk frame, or null when that foot is in the air. */
 function sole(frame, row, from, to) {
   const [ax, ay, w] = sprites[`walk${frame}`]
   let l = null, r = null
-  for (let x = Math.max(0, from); x < Math.min(w, to); x++) if (px[(ay + row) * line + (ax + x) * bpp + 3]) { l ??= x; r = x }
+  for (let x = Math.max(0, from); x < Math.min(w, to); x++) if (walk(ax + x, ay + row)) { l ??= x; r = x }
   return l === null ? null : [l, r]
 }
 let worst = 0
@@ -57,4 +64,22 @@ for (const [side, row, first] of [['near', 72, 0], ['far', 71, 4]]) {
   console.log(`${side} foot: down for ${seen.length} screen frames, drifts ${drift} unit(s)`)
   worst = Math.max(worst, drift)
 }
-if (worst > 1) process.exit(1)
+if (worst > 1) process.exitCode = 1
+
+/** The top of the flight under world column `x`. */
+const tread = (x) => STOREY + FLOOR - rise(Math.max(0, Math.min(19, Math.ceil((STAIRS.first - x) / STAIRS.tread))))
+for (const face of [-1, 1]) {
+  let off = 0, seen = 0
+  for (let x = STAIRS.top; x <= STAIRS.foot; x++) {
+    const n = climbPose(x, face)
+    if (n === null) continue
+    seen++
+    const y = Math.round(stairY(x)) - 73, ax = (n % 18) * 52, ay = Math.floor(n / 18) * 88
+    // The lowest pixel of every column against the tread below it; his shoe stands where five columns agree.
+    const gaps = []
+    for (let c = 0; c < 52; c++) for (let r = 87; r >= 60; r--) if (climb(ax + c, ay + r)) { gaps.push(Math.abs(y + r + 1 - tread(x + face * (c - 24)))); break }
+    off = Math.max(off, gaps.sort((a, b) => a - b)[4])
+  }
+  console.log(`stairs ${face < 0 ? 'up' : 'down'}: ${seen} places, the shoe he stands on is at most ${off} unit(s) off its tread`)
+  if (off > 2) process.exitCode = 1
+}

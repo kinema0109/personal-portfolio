@@ -13,7 +13,7 @@ import { extras, loadGame, type GameArt } from './game/draw'
 import { oddsNow, stepGame, type Game } from './game/game.ts'
 import { openGame, write } from './game/keep.ts'
 import { Odds, placeOdds } from './game/Odds'
-import type { Rect } from './game/beside.ts'
+import { apart, type Rect } from './game/beside.ts'
 import { SPARKLE } from './game/places.ts'
 import colours from './art/colours.json'
 import { climb, goUse, moving, nearest, newWorld, rowOf, spot, START, step, thing, things as all, walkTo, type Spot, type World } from './world.ts'
@@ -217,7 +217,9 @@ export function House() {
 
       const layer = things.current
       if (layer) layer.style.transform = `translate(${-view.x * size.scale}px, ${-view.y * size.scale}px)`
-      taken.push(...placeLabel(view, size))
+      const [sign] = placeLabel(view, size)
+      let covered = false
+      if (sign) taken.push(sign)
       const her = layer?.querySelector<HTMLElement>(`[data-thing=${SPARKLE}]`)
       if (her && w.guest) for (const [k, v] of Object.entries(target(w.guest.box, size.scale))) her.style.setProperty(k, `${v}px`)
       // She is off, and her button goes: the focus stays among the things.
@@ -227,10 +229,14 @@ export function House() {
         const [x, y] = w.say.over
         const px = (x - view.x) * size.scale - say.offsetWidth / 2
         const left = Math.max(8, Math.min(size.width - say.offsetWidth - 8, px)), up = Math.max(56, (y - view.y) * size.scale - say.offsetHeight - 10)
-        taken.push({ x: left, y: up, w: say.offsetWidth, h: say.offsetHeight })
+        const words = { x: left, y: up, w: say.offsetWidth, h: say.offsetHeight }
+        covered = !!sign && !apart(sign, words)
+        taken.push(words)
         say.style.left = `${left}px`
         say.style.top = `${up}px`
       }
+      // No label where words stand.
+      if (tag.current) tag.current.style.visibility = covered ? 'hidden' : ''
       // Clear of everything else that is written.
       if (odds.current && (w.xray || time < wipe)) placeOdds(odds.current, view, size, edge, taken)
 
@@ -353,8 +359,7 @@ export function House() {
             )
           })}
         </div>
-        {/* No label where words stand; Sparkle's last words may still stand where she was before. */}
-        {label && !(line?.who === label.id && line.over[0] === label.box[0] + label.box[2] / 2) && <span ref={tag} className="house-label" aria-hidden="true">{label.label}{!asking && !elsewhere && <kbd>Enter</kbd>}</span>}
+        {label && <span ref={tag} className="house-label" aria-hidden="true">{label.label}{!asking && !elsewhere && <kbd>Enter</kbd>}</span>}
         <p ref={bubble} role="status" className={`house-line${line ? '' : ' is-quiet'}`}>{line?.text}</p>
         {window.location.protocol !== 'file:' && <a className="nav-btn house-back" href="/">← Back to the site</a>}
         <div className="house-switches">

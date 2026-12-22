@@ -485,6 +485,8 @@ const watchGame = (page) => page.evaluate(() => {
       if (Math.min(r.width, r.height) < 43.9) now = `her button is ${r.width} x ${r.height}`
       if (Math.abs(r.left + r.width / 2 - (x + bw / 2 - Math.round(c.x)) * scale) > 1.5 || Math.abs(r.top + r.height / 2 - (y + bh / 2 - Math.round(c.y)) * scale) > 1.5) now = `her button is not where she is, ${w.guest.label}`
     }
+    const sign = document.querySelector('.house-label'), words = document.querySelector('.house-line:not(.is-quiet)')
+    if (sign && words && getComputedStyle(sign).visibility === 'visible') { const o = rect(sign), q = rect(words); if (o.r > q.l && q.r > o.l && o.b > q.t && q.b > o.t) now = `"${o.text}" lies under "${q.text}"` }
     if (window.__house.game()?.phase !== 'hidden' && document.querySelector('.house-odds p')) now = 'odds while she does not hide'
     if (w.xray) {
       const seen = [...document.querySelectorAll('.house-odds p, .house-numbers p, .house-label, .house-line:not(.is-quiet)')].filter((p) => getComputedStyle(p).visibility === 'visible').map((p) => ({ ...rect(p), odds: !!p.closest('.house-odds') }))

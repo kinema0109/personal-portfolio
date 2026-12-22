@@ -1,6 +1,6 @@
 export interface Rect { x: number; y: number; w: number; h: number }
 const GAP = 6
-const apart = (a: Rect, b: Rect) => a.x + a.w + GAP <= b.x || b.x + b.w + GAP <= a.x || a.y + a.h + GAP <= b.y || b.y + b.h + GAP <= a.y
+export const apart = (a: Rect, b: Rect) => a.x + a.w + GAP <= b.x || b.x + b.w + GAP <= a.x || a.y + a.h + GAP <= b.y || b.y + b.h + GAP <= a.y
 
 /** A box of its size for every place that is on the screen: under it, above it or at its side, whole within `area` and clear of what is `taken`; null where there is no such spot. */
 export function beside(places: readonly Rect[], sizes: readonly (readonly [w: number, h: number])[], taken: readonly Rect[], area: Rect): (Rect | null)[] {

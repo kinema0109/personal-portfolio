@@ -821,7 +821,8 @@ p {
 .case-sub { font: 4.2px var(--font-label); fill: var(--mist); }
 .case-edge-label { font: 4px var(--font-label); fill: var(--gold, #edc567); }
 .case-chips { margin-top: 4px; }
-.visually-hidden { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+/* sans-serif: text nobody sees must not make the browser fetch a font. */
+.visually-hidden { font-family: sans-serif; position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
 
 .meta {
   font-size: 0.78rem;
@@ -1406,12 +1407,10 @@ p {
 }
 .choice {
   min-height: 32px;
-  justify-content: center;
   padding: 4px 8px;
   background: rgb(19 28 46 / 0.95);
   border: 1px solid var(--cream-dim);
   color: var(--cream);
-  text-align: center;
 }
 /* Only the first choice is the highlighted default (each .choice is the only child of its li). */
 .choices > li:first-child .choice {
@@ -1423,7 +1422,7 @@ p {
   color: var(--night);
 }
 .choice-text {
-  align-items: center;
+  align-items: flex-start;
 }
 .choice-label {
   font-size: 0.78rem;
@@ -1576,8 +1575,7 @@ p {
   .lines-row { flex-direction: column; align-items: stretch; gap: 6px; }
   .btn-next { align-self: flex-end; min-height: 28px; }
   .lines { font-size: 0.84rem; line-height: 1.5; }
-  .choice { justify-content: flex-start; min-height: 36px; text-align: left; }
-  .choice-text { align-items: flex-start; }
+  .choice { min-height: 36px; }
   .choice-hint { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .controls { align-self: start; }
   .controls .btn { flex: none; min-height: 28px; padding-inline: 8px; }
@@ -1960,14 +1958,6 @@ p {
     inset 0 0 0 2px var(--cream-dim),
     4px 4px 0 rgb(5 8 15 / 0.55);
 }
-.contact-pop-title {
-  font-family: var(--font-label);
-  font-size: 0.7rem;
-  font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ink-soft);
-}
 .contact-pop-email {
   display: flex;
   align-items: stretch;
@@ -2148,8 +2138,6 @@ p {
 .quick-kpis li {
   display: grid;
   gap: 2px;
-  padding: 8px 10px;
-  border: 2px solid var(--ink);
 }
 .quick-kpis b {
   font-family: var(--font-label);
@@ -2169,11 +2157,7 @@ p {
 .quick-label {
   margin: 0;
   font-family: var(--font-label);
-  font-size: 0.7rem;
   font-weight: 700;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--ochre);
 }
 .quick-projects,
 .quick-others,
@@ -2183,10 +2167,6 @@ p {
   padding: 0;
   display: grid;
   gap: 10px;
-}
-.quick-projects > li {
-  padding-left: 10px;
-  border-left: 3px solid var(--ochre);
 }
 .quick-outcome {
   font-weight: 600;
@@ -2255,9 +2235,8 @@ p {
 /* ── Readability and reach (unslop review, 2026-12-03) ───────────
    Chrome only: nothing here draws over the room or its locked art. */
 
-/* Quick view: small labels read on the cream paper (ochre was 2.4:1). */
 .quick-label {
-  font-size: 0.78rem;
+  font-size: 0.95rem;
   color: var(--red-dark);
 }
 /* Inline padding: a finger gets at least 24px of height and no line moves. */
@@ -2332,4 +2311,79 @@ p {
 @keyframes more-below {
   0%, 90% { opacity: 1; }
   100% { opacity: 0; }
+}
+
+/* ── First visit ─────────────────────────────────────────────────
+   What opens (PC, album, drawer) carries its rim and its name until the next visit. Static, so it is
+   the same under reduced motion. The names stay clear of the swords: on the screen, or below. */
+.hotspot.is-lit .hotspot-label {
+  opacity: 1;
+  bottom: auto;
+  top: calc(100% + 4px);
+  transform: translateX(-50%);
+}
+.hotspot-pc.is-lit .hotspot-label {
+  top: 50%;
+  transform: translate(-50%, -50%);
+}
+/* Small screens: the names are wider than what they name. The PC's ends at the screen's edge, before the
+   mounted sword, and the drawer's goes on the drawer, which stands right on the textbox. */
+@media (max-width: 899px), (max-height: 500px) {
+  .hotspot-album.is-lit .hotspot-label {
+    left: 0;
+    transform: none;
+  }
+  .hotspot-pc.is-lit .hotspot-label {
+    left: auto;
+    right: 0;
+    transform: translateY(-50%);
+  }
+  .hotspot-drawer.is-lit .hotspot-label {
+    top: 50%;
+    transform: translate(-50%, -50%);
+  }
+}
+/* The narrowest phones: the bar's buttons no longer cover the name. */
+@media (max-width: 359px) {
+  .topbar .nav-btn {
+    padding-inline: 5px;
+  }
+}
+
+/* ── Upright phones: the wall carries the name, and choices open on it ── */
+.wall-name {
+  display: none;
+}
+@media (max-width: 599px) and (min-height: 640px) {
+  .wall-name {
+    display: block;
+    position: absolute;
+    top: calc(var(--topbar-h) + env(safe-area-inset-top, 0px) + 16px);
+    left: 16px;
+    z-index: 1;
+    margin: 0;
+    pointer-events: none;
+    color: var(--cream-dim);
+    font-size: 1rem;
+    line-height: 1.3;
+  }
+  .wall-name b {
+    display: block;
+    color: var(--cream);
+    font-size: 1.5rem;
+    line-height: 1.1;
+  }
+  /* The room stands on the textbox now, so its choices take the wall instead of covering the desk. */
+  .hud:not(.has-panel) .choice-menu {
+    grid-row: 1;
+    align-self: start;
+  }
+  .lines {
+    font-size: 0.94rem;
+  }
+}
+
+/* The project menus: wide enough for a project to keep to one line, so the menu stays low on the desk. */
+.choice-menu:has(.choices > li:nth-child(4)) {
+  width: min(100%, 55rem);
 }

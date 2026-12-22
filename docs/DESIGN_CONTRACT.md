@@ -187,3 +187,24 @@ The owner picked E1, drawn by Codex in `be961ac`. These are approved:
   their old coordinates.
 
 Locked references, the hover rim, breathing, typing and talking keep working as before.
+
+## 2026-12-22 — direction A: the same room, unslopped
+
+The owner chose direction A ("A thì unslop everything là đc rồi"). The room, Ember and every locked piece
+stay as they were; no art was added or redrawn.
+
+- **Opening line**: the MongoDB move first (5 clusters, up to 1.6 TB each, near-zero downtime), then the
+  MCP server. The role reads "Full-Stack & AI Engineer" everywhere; "Full-Stack Engineer" is only the job
+  title held at each company, as on the CV.
+- **First visit**: the PC, the album and the drawer carry their hover rim and their name on the opening
+  scene, until the next visit. The names must not cover a sword or a figure.
+- **Phones**: the room stands on the textbox, with no empty floor between them. The spare height is wall.
+  From 640px tall, that wall carries the name and role, and the choice menu opens on it.
+- **Project menus** are 55rem wide, so each project keeps to one line and the album stays in reach.
+- **Quick view**: no boxes round the three figures, no stripe beside the projects, no capitals on its
+  labels. It stays cream.
+
+Locked items checked in the running room at 1440, 1024, 768, 390 and 320 px: crossed swords, tall sword,
+mounted sword, both figures and the album. Their art, place and size in the room are unchanged. On short
+phones and at 200% zoom an open menu still covers part of them, as before. This was CSS, copy and camera
+work done by Claude at the owner's request; no image model was used.

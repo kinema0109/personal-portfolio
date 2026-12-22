@@ -41,6 +41,17 @@ const HOTSPOTS: readonly { id: HotspotId; box: Rect }[] = [
   { id: 'drawer', box: DRAWER_BOX },
 ]
 
+/** Per browser: set on the first visit, so the lights and names on what opens show only then. */
+const VISITED_KEY = 'tho-vn:visited'
+
+function readFirstVisit(): boolean {
+  try {
+    return localStorage.getItem(VISITED_KEY) === null
+  } catch {
+    return false
+  }
+}
+
 interface SceneProps {
   screen: ScreenMode
   speaker: SpeakerId
@@ -51,6 +62,8 @@ interface SceneProps {
   panelOpen: boolean
   /** Glint on the album until the visitor has opened the gallery. */
   sparkle: boolean
+  /** Whether the visitor is on the opening scene, where a first visit names what opens. */
+  opening: boolean
   /** Advancing the story by clicking Thọ; null when the current step is the last one. */
   onAdvance: (() => void) | null
   /** The room's power, from the pylon under the desk. */
@@ -84,9 +97,18 @@ const LINE_MARGIN = 8
 const easeInOutCubic = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2)
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
-export function Scene({ screen, speaker, onHotspot, region, panelOpen, sparkle, onAdvance, power, onPower }: SceneProps) {
+export function Scene({ screen, speaker, onHotspot, region, panelOpen, sparkle, opening, onAdvance, power, onPower }: SceneProps) {
   const ui = useLocale().content.text.ui
   const { phase } = usePhase()
+  const [firstVisit] = useState(readFirstVisit)
+  useEffect(() => {
+    try {
+      localStorage.setItem(VISITED_KEY, '1')
+    } catch {
+      // Storage unavailable: readFirstVisit already keeps the lights off.
+    }
+  }, [])
+  const lit = firstVisit && opening
   const zombie = useZombie(phase)
   const slime = useWalker(true, SLIME_TIMING)
   const powered = power === 'on'
@@ -353,6 +375,7 @@ export function Scene({ screen, speaker, onHotspot, region, panelOpen, sparkle, 
             energy={energy}
             fanSpeed={fanSpeed}
             highlight={highlight}
+            lit={lit}
           />
         </div>
       </figure>
@@ -456,7 +479,7 @@ export function Scene({ screen, speaker, onHotspot, region, panelOpen, sparkle, 
 
       {/* Only the PC needs power; the album and the drawer still open with it off. */}
       {hotspots.filter(({ id }) => powered || id !== 'pc').map(({ id, style }) => (
-        <button key={id} type="button" className="hotspot" style={style} onClick={() => onHotspot(id)} {...points(id)}>
+        <button key={id} type="button" className={`hotspot hotspot-${id}${lit ? ' is-lit' : ''}`} style={style} onClick={() => onHotspot(id)} {...points(id)}>
           <span className="hotspot-label">{ui.hotspots[id]}</span>
         </button>
       ))}

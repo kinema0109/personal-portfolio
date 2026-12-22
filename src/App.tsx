@@ -218,6 +218,7 @@ export default function App() {
         region={region}
         panelOpen={hudPanel !== null}
         sparkle={!gallerySeen}
+        opening={here.kind === 'node' && here.id === 'intro'}
         onAdvance={hasNext ? () => act({ type: 'next' }) : null}
         power={power}
         onPower={togglePower}
@@ -297,6 +298,13 @@ export default function App() {
 
       {here.kind === 'gallery' && <GalleryPanel onClose={() => act({ type: 'back' })} />}
       {here.kind === 'quick' && <QuickView onClose={() => act({ type: 'back' })} />}
+      {/* The phone's top bar has room for the given name only, so the wall over the room carries the rest. */}
+      {!hudPanel && view.choices.length === 0 && (
+        <p className="wall-name" aria-hidden="true">
+          <b>{site.name}</b>
+          {content.text.role}
+        </p>
+      )}
       <div className={`hud${hudPanel ? ' has-panel' : ''}${hudPanel?.kind === 'case' ? ' has-case' : ''}`}>
         {/* Whatever is on top — a picker or a panel — owns the screen while it is up, so clicking
             anywhere off it closes it rather than falling through to the room behind. A picker is part

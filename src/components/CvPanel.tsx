@@ -46,7 +46,9 @@ export function CvPanel({ onOpenProject }: { onOpenProject: (id: ProjectId) => v
             <li key={job.company}>
               <p className="cv-job-head">
                 <strong>{job.company}</strong>{' '}
-                <span className="meta">{formatPeriod(job.start, job.end, text.present)}</span>
+                <span className="meta">
+                  {text.cv.jobTitle} · {formatPeriod(job.start, job.end, text.present)}
+                </span>
               </p>
               <ul className="cv-projects">
                 {job.projectIds.map((id) => {
@@ -56,7 +58,7 @@ export function CvPanel({ onOpenProject }: { onOpenProject: (id: ProjectId) => v
                       <button type="button" className="link-btn" onClick={() => onOpenProject(id)}>
                         {p.name}
                       </button>{' '}
-                      <span className="meta">{p.role}</span>
+                      <span className="meta">{p.outcome}</span>
                     </li>
                   )
                 })}

@@ -48,7 +48,10 @@ export function frameCamera(width: number, height: number, region: Region, focus
   if (scale >= 2) scale = Math.floor(scale)
 
   const cx = target.x + target.w / 2
-  const cy = target.y + target.h / 2
+  // On an upright screen the width sets the scale and leaves height to spare; the room then stands on
+  // the textbox, so no empty floor shows between them.
+  const spare = height > width ? Math.max(rh / scale - target.h, 0) : 0
+  const cy = target.y + target.h / 2 - spare / 2
   const x = Math.round(cx * scale - (region.left + rw / 2)) / scale
   const y = Math.round(cy * scale - (region.top + rh / 2)) / scale
 

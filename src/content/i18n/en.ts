@@ -1,6 +1,7 @@
 import type { LocaleContent } from '../types'
 
-/** English: the source text. Facts come from Thọ's CV (Full-Stack Developer, 2026 edition). */
+/** English: the source text. Facts come from Thọ's CV (Full-Stack Developer, 2026 edition).
+ *  The pixel font draws "~" as a smudge, so approximate numbers are written out. */
 export const en: LocaleContent = {
   translationStatus: 'ready',
   // Kept in step with index.html, which is what link previews and search engines read.
@@ -8,26 +9,25 @@ export const en: LocaleContent = {
     title: 'Hoàng Công Thọ — Full-Stack & AI Engineer',
     description: 'Full-Stack & AI Engineer, 4 years end to end: AI agents and MCP tooling, backend services, web and app UIs, databases at scale, DevOps/CI. Projects and CV inside.',
   },
-  role: 'Full-Stack Engineer',
+  role: 'Full-Stack & AI Engineer',
   present: 'present',
   speakers: { tho: 'THỌ', note: 'NOTE' },
 
   story: {
     intro: [
       [
-        "Hi, I'm Thọ, a Full-Stack Engineer with four years across the JavaScript and TypeScript ecosystem.",
-        'I build fast React and Next.js interfaces and design NestJS APIs over SQL and NoSQL databases.',
-        'I care about clean design patterns, testing and CI/CD.',
+        "Hi, I'm Thọ. I moved 5 production MongoDB clusters, up to 1.6 TB each, off Atlas with near-zero downtime.",
+        'I also built an MCP server that lets AI agents query marketplace data.',
       ],
       [
-        'I currently work at HDWEBSOFT in Ho Chi Minh City, on platforms for e-commerce, logistics, corporate training and property management.',
-        "Ask me what I've built, how I work, or what I do away from the keyboard.",
-        'Or just look around the room; a few things on the desk open up.',
+        "I'm a Full-Stack & AI Engineer with four years in JavaScript and TypeScript.",
+        'I work at HDWEBSOFT in Ho Chi Minh City, on platforms for e-commerce, logistics, corporate training and property management.',
+        'Ask me something, or look around: some things on the desk open.',
       ],
     ],
     work: [
       [
-        "I've been a Full Stack Engineer at HDWEBSOFT since March 2025.",
+        "I've been at HDWEBSOFT since March 2025.",
         'Before that I built a community social network at Suzu Group (2024–2025), and worked on karaoke and social music apps at InmobiVN (2022–2024).',
       ],
       [
@@ -41,13 +41,10 @@ export const en: LocaleContent = {
     ],
     how: [
       [
-        'One habit runs through all my work: I use AI tooling like Claude Code to deliver faster.',
-        'I still review, debug and test the result myself, so speed never costs code quality.',
+        'I use AI tooling like Claude Code in all my work.',
+        'I still review, debug and test the result myself.',
       ],
-      [
-        'I can also go deeper into three pieces of work.',
-        'Pick one: moving production MongoDB from Atlas to self-hosted GCP, taking orders off a slow WordPress, or role-based access control.',
-      ],
+      ['Here are three pieces of work I can take you through.'],
     ],
     cbpo: [
       [
@@ -79,7 +76,7 @@ export const en: LocaleContent = {
       ['Production deployments came from several separate branches across 3 services.'],
       ['I merged them into one GitLab CI pipeline that deploys with Helm, with values per environment.'],
       ['Automated deploy checks run before a release goes out, for all 3 services.'],
-      ['I also set up AGENTS.md and AI code review in merge requests, to speed delivery up without lowering the bar.'],
+      ['I also set up AGENTS.md and AI code review in merge requests, for all three.'],
     ],
     'cbpo-shipping': [
       ['Sellers ship with several carriers and compare rates before buying a label.'],
@@ -144,11 +141,11 @@ export const en: LocaleContent = {
     'how-roles': [
       [
         'CA2T is a learning management system for corporate training, built with React, Python/Django and PostgreSQL.',
-        'I was a Full Stack Engineer there and led the team.',
+        'I was an engineer on it and led the team.',
       ],
       ['I designed its dynamic role-based access control.', 'Admins and learners each get their own dashboard and learning interface.'],
-      ['I led a cross-functional team of five.', 'I kept the timelines and technical decisions aligned.'],
-      ["I also brought AI tooling (Claude Code) into the team's workflow to speed up delivery."],
+      ['The team was cross-functional, five people.', 'I kept the timelines and technical decisions aligned.'],
+      ["I also brought Claude Code into the team's workflow."],
     ],
     outside: [
       [
@@ -181,24 +178,18 @@ export const en: LocaleContent = {
 
   views: {
     project: (p, hasDeepDive) => [
-      `${p.name} is a project at ${p.company} (${p.period}), where I worked as ${p.role}.`,
-      hasDeepDive
-        ? 'The panel shows what I built and the stack. Ask me how I approached the hardest part.'
-        : 'The panel shows what I built and the stack I used.',
+      `${p.name} in one line: ${p.outcome}.`,
+      hasDeepDive ? 'Ask me how I approached the hardest part.' : 'The rest is in the panel.',
     ],
-    archive: [
-      'Every project I have worked on, newest first.',
-      'Pick one to see its context, my role, what I contributed and the stack.',
-    ],
+    archive: ['Every project on my CV, newest first, with what came out of it.'],
     galleryEmpty: ['The album is empty for now.', 'Thọ will add the pixel-art pictures soon.'],
-    gallery: ['A collection of artwork, reinterpreted as pixel art.', 'Use Next or the arrow keys to browse. Press Esc whenever you want to return.'],
-    cv: ['Here is the short version: experience, skills, education and contact.', 'Click a project name to open its details.'],
+    gallery: ['A collection of artwork, reinterpreted as pixel art.', 'Use Next or the arrow keys to browse.'],
+    cv: ['Where I have worked since 2022, and what came out of each project.', 'Pick a project to open it.'],
     quick: ['Everything on one page, for when there is no time for the story.'],
   },
 
   quick: {
-    eyebrow: 'Quick view',
-    headline: 'Full-Stack Engineer · four years in JavaScript and TypeScript',
+    headline: 'Full-Stack & AI Engineer · four years in JavaScript and TypeScript',
     summary: 'HDWEBSOFT, Ho Chi Minh City · React, Next.js, NestJS, Node.js, MongoDB, PostgreSQL, GCP',
     kpis: [
       { value: '1.6 TB', label: 'largest MongoDB cluster moved off Atlas' },
@@ -219,45 +210,45 @@ export const en: LocaleContent = {
     cbpo: {
       context:
         'A multi-service e-commerce data and logistics platform for Amazon sellers: marketplace data ingestion (Amazon SP-API, Shopify), FBA shipments and shipping labels, pricing monitoring (MAP Watcher) and a Vue micro-frontend portal.',
-      role: 'Full Stack Engineer',
+      role: 'Full-Stack Engineer',
       outcome: '5 clusters off Atlas · near-zero downtime',
       contributions: [
         'Migrated 5 production MongoDB clusters (100GB–1.6TB) off MongoDB Atlas onto 6 self-hosted GCP VMs with mongosync and a near-zero-downtime cutover; led capacity planning (vCPU quota 24 → 78 cores)',
-        'Built a Model Context Protocol (MCP) server in the TypeScript API (~1,400 LOC) with 6 authenticated tools, so AI agents can query marketplace data directly',
+        'Built a Model Context Protocol (MCP) server in the TypeScript API (about 1,400 lines) with 6 authenticated tools, so AI agents can query marketplace data directly',
         'Merged several production deploy branches into one GitLab CI + Helm pipeline across 3 services',
         'Added UPS rate comparison and re-architected the EasyPost v2 integration, so users get actionable validation messages instead of raw API errors',
         'Delivered 2D-barcode and FNSKU label printing across Vue and Express, and introduced Jest unit tests to the frontend CI',
-        'Set up AGENTS.md and AI code review in merge requests to speed up delivery without lowering code quality',
+        'Set up AGENTS.md and AI code review in merge requests',
       ],
     },
     ca2t: {
       context: 'A learning management system for corporate training, with separate admin and learner roles.',
-      role: 'Full Stack Engineer / Team Lead',
+      role: 'Full-Stack Engineer / Team Lead',
       outcome: 'Led a team of 5 · dynamic RBAC',
       contributions: [
         'Dynamic role-based access control with a tailored dashboard for each role',
         'Led a cross-functional team of 5',
-        'Integrated AI tooling (Claude Code) to accelerate delivery',
-        'Fast, interactive UI with React and Tailwind',
+        "Brought Claude Code into the team's workflow",
+        'Admin and learner interfaces in React and Tailwind',
       ],
     },
     theavotree: {
-      context: 'A large e-commerce platform bridging WordPress/WooCommerce with a JavaScript management system.',
-      role: 'Full Stack Engineer',
-      outcome: '~2,000 orders a day off WordPress',
+      context: 'An avocado subscription shop in New Zealand on WordPress/WooCommerce, with a separate management system for the staff.',
+      role: 'Full-Stack Engineer',
+      outcome: 'about 2,000 orders a day off WordPress',
       contributions: [
         'Full-stack WooCommerce bridge: NestJS API and React admin dashboard',
-        'High-performance MongoDB schema that mirrors the WooCommerce data structure',
+        'MongoDB schema that mirrors the WooCommerce data structure',
         'Orders pulled by a scheduled job through a queue with retries, cross-checked against the dashboard; webhooks for statuses and users',
         'Unit and integration tests for core business logic',
       ],
     },
     singlekey: {
-      context: 'A property management platform that makes renting simpler for landlords and tenants.',
-      role: 'Full Stack Engineer',
-      outcome: '~20% sign-up lift per winning test',
+      context: 'A Canadian rental-tech company: tenant screening, rent collection and a Rent Guarantee.',
+      role: 'Full-Stack Engineer',
+      outcome: 'about 20% more sign-ups per winning test',
       contributions: [
-        'High-conversion landing pages in Next.js and TypeScript',
+        'Landing pages in Next.js and TypeScript',
         'A reusable React and Tailwind component library for the application flow',
         'VWO A/B tests that lifted sign-ups',
         'Turned product requirements into technical specifications',
@@ -265,7 +256,7 @@ export const en: LocaleContent = {
     },
     suzu: {
       context: 'A community social network for creators, artists and their fans.',
-      role: 'Full Stack Engineer',
+      role: 'Full-Stack Engineer',
       outcome: '−40% messaging latency · Core Web Vitals: Good',
       contributions: [
         'Social network built with Next.js and Supabase',
@@ -277,7 +268,7 @@ export const en: LocaleContent = {
     },
     yokara: {
       context: "Yokara and iKara, INMOBI's karaoke apps for singing, recording and livestream rooms, on one platform with a shared virtual economy and the admin CMS that runs it.",
-      role: 'Full Stack Engineer',
+      role: 'Full-Stack Engineer',
       outcome: '2M+ users · 100% transaction integrity',
       contributions: [
         'Virtual-currency and in-app transaction backend on Firebase with 100% financial accuracy',
@@ -293,16 +284,18 @@ export const en: LocaleContent = {
   cases: {
     cbpo: { title: 'CBPO at a glance', chips: [] },
     'cbpo-migration': { title: 'Moving MongoDB off Atlas', chips: ['5 clusters', '100GB–1.6TB each', 'vCPU 24 → 78', 'near-zero downtime'] },
-    'cbpo-mcp': { title: 'An MCP server for AI agents', chips: ['6 tools', '~1,400 LOC', 'authenticated'] },
+    'cbpo-mcp': { title: 'An MCP server for AI agents', chips: ['6 tools', 'about 1,400 lines', 'authenticated'] },
     'cbpo-cicd': { title: 'One deploy pipeline', chips: ['3 services', '1 pipeline', 'GitLab CI + Helm'] },
     'cbpo-shipping': { title: 'Carriers and label printing', chips: ['UPS added', 'readable carrier errors', 'FNSKU labels', 'Jest in CI'] },
-    avotree: { title: 'TheAvoTree: orders without a slow WordPress', chips: ['~2,000 orders / day', '2 of 6 developers', 'WooCommerce mirrored in MongoDB'] },
-    singlekey: { title: 'SingleKey: the Rent Guarantee flow', chips: ['~20% per winning test', '2 months', 'team of 6'] },
-    yokara: { title: "Yokara & iKara: money that can't be wrong", chips: ['2M+ users', '10,000 online at once', '~50 players / room', '100% transaction integrity'] },
+    avotree: { title: 'TheAvoTree: orders without a slow WordPress', chips: ['about 2,000 orders a day', '2 of 6 developers', 'WooCommerce mirrored in MongoDB'] },
+    singlekey: { title: 'SingleKey: the Rent Guarantee flow', chips: ['about 20% per winning test', '2 months', 'team of 6'] },
+    yokara: { title: "Yokara & iKara: money that can't be wrong", chips: ['2M+ users', '10,000 online at once', 'up to 50 players a room', '100% transaction integrity'] },
     suzu: { title: 'Suzu.net: live on Supabase and Vercel', chips: ['−40% messaging latency', 'Core Web Vitals: Good', '−50% deploy time'] },
   },
 
   cv: {
+    // The job title on the CV, the same at all three companies.
+    jobTitle: 'Full-Stack Engineer',
     school: 'Duy Tan University',
     major: 'Bachelor of Science in Software Technology',
     languages: ['Vietnamese: native', 'English: working proficiency (TOEIC 695/990)'],
@@ -382,7 +375,7 @@ export const en: LocaleContent = {
     case: { eyebrow: 'Case study', now: 'Now showing:' },
     topbar: {
       contact: 'Contact',
-      contactTitle: 'Get in touch',
+      contactTitle: 'Contact',
       copy: 'Copy',
       copied: 'Copied',
       copyLabel: (email) => `Copy ${email}`,
@@ -395,7 +388,6 @@ export const en: LocaleContent = {
       lastPage: 'You have reached the last picture.',
       keyHint: '← → Browse · Esc Close gallery',
       loadError: 'The picture could not load. You can still browse or close the gallery.',
-      eyebrow: 'Pixel art',
       title: 'Games Gallery',
       noPictures: 'No pictures yet',
       prev: 'Prev',

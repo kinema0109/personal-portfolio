@@ -19,6 +19,8 @@ try {
   page.on('pageerror', (e) => errors.push(e.message))
   // Pinned to day so the Sun-shroom is in the same state on every run.
   await page.addInitScript(() => localStorage.setItem('tho-vn:phase', 'day'))
+  // A returning visitor: on a first visit what opens is already lit.
+  await page.addInitScript(() => localStorage.setItem('tho-vn:visited', '1'))
   await page.goto(url)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.waitForTimeout(1300)

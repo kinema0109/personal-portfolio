@@ -13,6 +13,8 @@ const url = process.argv[2] || process.env.ROOM_URL || 'http://127.0.0.1:5181'
 const browser = await chromium.launch({ channel: 'msedge', headless: true })
 try {
   const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, locale: 'en-US' })
+  // The preview shows the room itself, without the names a first visit gets.
+  await page.addInitScript(() => localStorage.setItem('tho-vn:visited', '1'))
   await page.goto(url)
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.addStyleTag({ content: '.topnav, .controls { visibility: hidden !important; }' })

@@ -190,12 +190,6 @@
 :root[data-skin] :is(.doc > .paper, .contact-pop) .contact-link {
   --paper: var(--sk-panel-2);
 }
-:root[data-skin] .contact-pop-title {
-  font-family: var(--sk-font-pixel);
-  font-size: 1.2rem;
-  font-weight: 400;
-  color: var(--sk-accent-2);
-}
 :root[data-skin] :is(.doc > .paper, .contact-pop) .contact-link {
   background: var(--sk-panel-2);
   border-color: var(--sk-line);
@@ -419,4 +413,32 @@
    readable; the ring itself is unchanged, since it is a keyboard user's only cue. */
 :root[data-skin] .doc:focus-visible {
   outline-offset: 4px;
+}
+
+/* Case diagrams: the pixel face is narrower than the label face, so the names fit their columns at one
+   and a half times the size and can be read on a phone. */
+:root[data-skin] .case-label {
+  font: 7.5px var(--sk-font-pixel);
+}
+:root[data-skin] :is(.case-sub, .case-edge-label) {
+  font: 6.2px var(--sk-font-pixel);
+}
+/* The names on what opens, and the name on the phone's wall. */
+:root[data-skin] :is(.hotspot-label, .wall-name) {
+  font-family: var(--sk-font-pixel);
+  font-weight: 400;
+}
+:root[data-skin] .hotspot-label {
+  background: var(--sk-panel);
+  border-color: var(--sk-accent);
+  color: var(--sk-rim);
+  font-size: 1.05rem;
+  line-height: 1.1;
+}
+:root[data-skin] .wall-name {
+  color: var(--sk-accent);
+}
+:root[data-skin] .wall-name b {
+  color: var(--sk-text);
+  font-weight: 400;
 }

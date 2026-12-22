@@ -55,7 +55,7 @@ export function GalleryPanel({ onClose }: { onClose: () => void }) {
     <dialog ref={dialogRef} className="album-viewer" aria-labelledby="album-title"
       onCancel={e => { e.preventDefault(); onClose() }}>
       <header className="album-header">
-        <div><p className="eyebrow">{labels.eyebrow}</p><h2 id="album-title">{labels.title}</h2></div>
+        <h2 id="album-title">{labels.title}</h2>
         <button type="button" className="btn album-close" onClick={onClose} autoFocus>{labels.close} <kbd>Esc</kbd></button>
       </header>
       {/* Picture only: no visible title or description (alt text stays for screen readers). */}

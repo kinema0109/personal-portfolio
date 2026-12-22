@@ -806,6 +806,8 @@ interface ApartmentSceneProps {
   fanSpeed: FanSpeed
   /** What the visitor is pointing at, so that object can outline itself rather than show a box. */
   highlight: Highlight
+  /** First visit: rim everything that opens, without waiting for the pointer. */
+  lit: boolean
 }
 
 /** One sun lying on the floor. `collecting` plays it up and out before Scene drops it. */
@@ -822,7 +824,7 @@ export interface DroppedSun {
   origin: { x: number; y: number }
 }
 
-export function ApartmentScene({ viewBox, phase, zombie, slime, power, screen, speaking, sparkle, suns, shroom, charge, energy, fanSpeed, highlight }: ApartmentSceneProps) {
+export function ApartmentScene({ viewBox, phase, zombie, slime, power, screen, speaking, sparkle, suns, shroom, charge, energy, fanSpeed, highlight, lit }: ApartmentSceneProps) {
   const night = phase === 'night'
   const powered = power === 'on'
   const tier = tierOf(energy.seconds)
@@ -911,7 +913,7 @@ export function ApartmentScene({ viewBox, phase, zombie, slime, power, screen, s
 
       <ReferenceDisplays highlight={highlight} />
 
-      {highlight === 'drawer' && <PixelRects px={OUTLINES.drawer} />}
+      {(lit || highlight === 'drawer') && <PixelRects px={OUTLINES.drawer} />}
       <PixelRects px={desk} />
       <PixelRects px={drawerPx} />
       <PixelRects px={cables} />
@@ -924,7 +926,7 @@ export function ApartmentScene({ viewBox, phase, zombie, slime, power, screen, s
           <PixelRects px={towerGlowB} className="f-rgb-b" />
         </>
       )}
-      {highlight === 'pc' && <PixelRects px={OUTLINES.pc} />}
+      {((lit && powered) || highlight === 'pc') && <PixelRects px={OUTLINES.pc} />}
       <PixelRects px={pcFrame} />
       <g data-screen={powered ? screen : 'off'}>
         {powered ? <Screen mode={screen} /> : <PixelRects px={[[198, 74, 40, 26, '#0b0e16']]} />}
@@ -969,7 +971,7 @@ export function ApartmentScene({ viewBox, phase, zombie, slime, power, screen, s
       {highlight === 'fan' && <PixelRects px={OUTLINES.fan} />}
       <PixelRects px={fanPx} />
       <PixelRects px={notebookPx} />
-      {highlight === 'album' && <PixelRects px={outlineOf(albumPx)} />}
+      {(lit || highlight === 'album') && <PixelRects px={outlineOf(albumPx)} />}
       <PixelRects px={albumPx} />
       {sparkle && <PixelRects px={glintPx} className="f-glint" />}
       <g transform="translate(-174 2)" className={`fan fan-${powered ? fanSpeed : 'off'}`} data-fan={powered ? fanSpeed : 'off'}>

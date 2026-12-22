@@ -1,0 +1,103 @@
+/* The walkable house (house.html). Only what the house needs. */
+/* Its interface colours stand here; the colours of the art are in scripts/house/hand.py. */
+.house { --text: #eadfc3; --ground: #161a2b; --border: #56658a; --key: #1a1208; --paper: #eadfc3; --pen: #1f2640; --sk-panel: var(--ground); --sk-line: var(--border); --sk-text: var(--text); position: fixed; inset: 0; overflow: clip; background: var(--ground); touch-action: none; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; cursor: pointer; }
+.house canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+.house-xray { position: absolute; inset: 0; pointer-events: none; clip-path: inset(0 100% 0 0); transition: clip-path 420ms cubic-bezier(.77, 0, .18, 1); }
+.house-xray.is-on { clip-path: inset(0); }
+/* The numbers of the X-ray, with a line of their own to the machine they belong to; Numbers.tsx places both. */
+.house-numbers p { position: absolute; left: 0; top: 0; visibility: hidden; margin: 0; padding: 4px 8px 5px; width: max-content; max-width: calc(100vw - 16px); font-family: 'VT323', var(--font-label); font-size: 1.25rem; line-height: 1.1; color: #cfe6ff; background: #0a0f1f; border: 2px solid #3fa7ff; }
+.house-numbers b { display: block; font-weight: 400; color: #f2b544; }
+.house-numbers b.is-inline { display: inline; }
+/* On a phone in two lines, so that it fits beside the build's. */
+@media (max-width: 599px) { .house-numbers b.is-guess { display: block; } }
+.house-numbers i { position: absolute; left: -2px; top: -2px; width: 2px; height: 1px; background: #3fa7ff; transform-origin: 0 0; }
+.house-odds p { position: absolute; left: 0; top: 0; visibility: hidden; margin: 0; padding: 4px 8px 5px; width: max-content; font-family: 'VT323', var(--font-label); font-size: 1.25rem; line-height: 1.1; color: #f2b544; background: #0a0f1f; border: 2px solid #f2b544; }
+.house-things { outline: none; position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.house-thing { position: absolute; padding: 0; background: none; border: 0; cursor: pointer; touch-action: manipulation; }
+/* The thing outlines itself on the canvas; keyboard focus keeps a ring as well. */
+.house-thing:focus-visible { outline: 2px solid var(--sk-accent, #f2b544); outline-offset: 2px; }
+.house-label, .house-line, .house-hint { font-family: 'VT323', var(--font-label); font-size: 1.25rem; line-height: 1.1; color: var(--text); background: var(--ground); border: 2px solid var(--border); }
+.house-label { position: absolute; left: 0; top: 0; padding: 2px 8px 3px; width: max-content; max-width: calc(100vw - 16px); text-wrap: balance; pointer-events: none; }
+.house kbd { font: inherit; padding: 0 5px; margin-left: 6px; color: var(--key); background: var(--sk-accent, #f2b544); }
+.house-line { position: absolute; z-index: 1; margin: 0; padding: 5px 10px 6px; width: max-content; max-width: min(400px, calc(100vw - 16px)); text-wrap: balance; color: var(--pen); background: var(--paper); border-color: var(--pen); pointer-events: none; }
+/* Points down at who speaks; `--at` is where that is, from the box's left edge. */
+.house-line::before, .house-line::after { content: ''; position: absolute; top: 100%; left: var(--at, 50%); transform: translateX(-50%); }
+.house-line::before { width: 16px; height: 8px; background: var(--pen); clip-path: polygon(0 0, 16px 0, 16px 2px, 14px 2px, 14px 4px, 12px 4px, 12px 6px, 10px 6px, 10px 8px, 6px 8px, 6px 6px, 4px 6px, 4px 4px, 2px 4px, 2px 2px, 0 2px); }
+.house-line::after { width: 12px; height: 6px; background: var(--paper); clip-path: polygon(0 0, 12px 0, 12px 2px, 10px 2px, 10px 4px, 8px 4px, 8px 6px, 4px 6px, 4px 4px, 2px 4px, 2px 2px, 0 2px); }
+.house-line.is-quiet { width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+.house-back, .house-switches { position: absolute; top: max(12px, env(safe-area-inset-top)); }
+.house-back, .house-switch { display: inline-flex; align-items: center; min-height: 44px; padding: 0 clamp(6px, 2vw, 12px); background: var(--ground); text-decoration: none; }
+.house-back { left: max(12px, env(safe-area-inset-left)); }
+.house-switches { right: max(12px, env(safe-area-inset-right)); display: flex; gap: 8px; }
+.house .house-switch[aria-pressed='true'] { color: var(--key); background: var(--sk-accent, #f2b544); }
+.house-hint { position: absolute; left: 50%; bottom: max(16px, env(safe-area-inset-bottom)); transform: translateX(-50%); margin: 0; padding: 6px 12px 7px; width: max-content; max-width: calc(100vw - 24px); text-align: center; text-wrap: balance; pointer-events: none; transition: opacity 200ms ease-out; }
+.house-hint kbd { margin: 0 2px; }
+.house-hint.is-gone { opacity: 0; }
+.for-touch { display: none; }
+@media (hover: none) { .for-touch { display: inline; } .for-keys, .house-label kbd { display: none; } }
+
+/* The robot's panel: the home page's dialogue box, along the bottom. */
+.robot-panel { --gap: 8px; position: fixed; z-index: 1; left: 50%; bottom: max(8px, env(safe-area-inset-bottom)); transform: translateX(-50%); box-sizing: border-box; display: grid; grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr) auto; gap: var(--gap); width: min(1120px, calc(100vw - 16px)); height: 480px; padding: 10px 12px; touch-action: pan-y; }
+.robot-panel > * { grid-column: 1 / -1; }
+.robot-panel > .speaker { grid-area: 1 / 1; align-self: center; margin: 0; }
+.robot-panel > .house-close { grid-area: 1 / 2; }
+:is(.robot-panel, .house-dialog) .btn { min-height: 44px; }
+.robot-asks { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.robot-asks .choice { min-height: 44px; line-height: 1.05; }
+.robot-log { position: relative; overflow-y: auto; min-height: 0; padding: 6px 10px; background: var(--sk-bg); border: 2px solid var(--sk-bevel); }
+.robot-log p { margin: 0; }
+.robot-log code { font-family: 'VT323', var(--font-label); font-size: 1.2rem; line-height: 1.15; color: var(--sk-text); overflow-wrap: anywhere; }
+.robot-call + .robot-call { margin-top: 10px; }
+.robot-line { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-size: 0.95rem; line-height: 1.4; color: var(--sk-accent); }
+.robot-time { color: var(--sk-text-dim); }
+.robot-line :is(.btn, .contact-link) { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 2px 12px; color: var(--sk-text); background: var(--sk-panel-2); border: 2px solid var(--sk-line); font-size: 0.9rem; font-weight: 600; text-decoration: none; --paper: var(--sk-panel-2); }
+.robot-line :is(.btn, .contact-link):hover { color: var(--sk-accent); border-color: var(--sk-accent); }
+.robot-skills { margin: 4px 0 2px; padding: 0; list-style: none; font-size: 0.9rem; line-height: 1.5; color: var(--sk-text-dim); }
+.robot-skills b { color: var(--sk-text); }
+.robot-note { margin: 0; font-size: 0.85rem; line-height: 1.35; color: var(--sk-text-dim); }
+.robot-panel :is(button, a, .robot-log):focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
+/* An upright phone with too little room for all of it (RobotPanel.tsx): no empty box before the first answer, then the requests in one row to swipe. */
+.robot-panel.is-bare { height: auto; grid-template-rows: auto auto auto; }
+.is-row > .robot-log { padding: 3px 8px; }
+.is-bare > .robot-log { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+.robot-panel.is-row { grid-template-rows: auto auto minmax(0, 1fr); }
+.is-row:not(.is-bare) > .robot-note { display: none; }
+.is-row > .robot-asks { display: flex; margin: -4px; padding: 4px; overflow-x: auto; scroll-padding: 4px; scrollbar-width: none; touch-action: pan-x; }
+.is-row > .robot-asks li { flex: 0 0 62%; }
+@media (min-width: 600px) { .robot-panel { height: 340px; } .robot-asks { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 800px) {
+  .robot-panel { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1.3fr) auto; height: 262px; }
+  .robot-panel > .speaker { grid-column: 1 / 3; }
+  .robot-panel > .house-close { grid-column: 3; }
+  .robot-asks { grid-area: 2 / 1; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: start; }
+  .robot-log { grid-area: 2 / 2 / auto / 4; }
+}
+/* A phone held sideways: one row less, three requests side by side. */
+@media (min-width: 600px) and (max-height: 500px) {
+  .robot-panel { grid-template: auto minmax(0, 1fr) / max-content minmax(0, 1fr) 260px 64px; --gap: 6px; padding: 6px 10px; }
+  .robot-panel > .speaker { grid-column: 1; }
+  .robot-panel > .robot-note { grid-area: 1 / 2 / auto / 4; align-self: center; font-size: 0.75rem; }
+  .robot-panel > .house-close { grid-column: 4; justify-self: end; }
+  .robot-asks { grid-area: 2 / 1 / auto / 3; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 4px; align-content: stretch; }
+  .robot-asks .choice { min-height: 38px; padding-block: 0; }
+  .robot-asks .choice-label { font-size: 1rem; }
+  .robot-log { grid-area: 2 / 3 / auto / 5; }
+}
+
+/* The site's own pages over the room. */
+.house-dialog { width: min(680px, calc(100vw - 24px)); max-width: none; max-height: calc(100dvh - 24px); margin: auto; padding: 0; overflow: hidden auto; overscroll-behavior: contain; color: inherit; background: #15121f; border: 2px solid #74669a; touch-action: pan-y; }
+.house-dialog::backdrop { background: rgb(6 8 18 / 0.72); }
+.house-dialog-bar { position: sticky; top: 0; z-index: 1; display: flex; gap: 8px; padding: 8px; background: #15121f; }
+.house-dialog-bar .nav-btn { display: inline-flex; align-items: center; min-height: 44px; text-decoration: none; }
+.house-dialog-bar .house-close { margin-left: auto; }
+.house-dialog .doc { max-height: none; overflow: visible; }
+.house-projects { margin: 12px 0 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.house-projects .link-btn { min-height: 32px; text-align: left; }
+.house-steps { position: sticky; bottom: 0; padding: 10px 14px; background: #15121f; border-top: 2px solid #74669a; }
+.house-lines { display: grid; }
+.house-lines > div { grid-area: 1 / 1; visibility: hidden; }
+.house-lines > .is-on { visibility: visible; }
+.house-lines p { margin: 0 0 6px; }
+.house-turn { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.house-turn .btn { min-width: 88px; }
+.house-turn [aria-disabled='true'] { opacity: 0.4; cursor: default; }

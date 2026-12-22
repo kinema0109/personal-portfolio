@@ -9,9 +9,9 @@ const SWIPE_PX = 40
 const TAP_PX = 10
 
 /** One full composition at a time; navigation stops at the final picture. */
-export function GalleryPanel({ onClose }: { onClose: () => void }) {
+export function GalleryPanel({ onClose, start }: { onClose: () => void; /** The `file` of the picture it opens at; the first one without it. */ start?: string }) {
   const labels = useLocale().content.text.ui.gallery
-  const [index, setIndex] = useState(0)
+  const [index, setIndex] = useState(() => Math.max(0, galleryItems.findIndex((i) => i.file === start)))
   const [failed, setFailed] = useState(false)
   const dialogRef = useRef<HTMLDialogElement>(null)
   const closeRef = useRef(onClose)

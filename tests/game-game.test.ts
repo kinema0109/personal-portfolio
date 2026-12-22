@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fresh, learn, usual } from '../src/house/game/learn.ts'
-import { oddsNow, SHELF, T } from '../src/house/game/game.ts'
+import { hasPaint, oddsNow, send, SHELF, T } from '../src/house/game/game.ts'
 import { hide, IDS, LINES, SEER, type PlaceId } from '../src/house/game/places.ts'
 import { STAIRS, STOREY, type RoomId } from '../src/house/layout.ts'
 import { goUse, walkTo } from '../src/house/world.ts'
@@ -179,6 +179,26 @@ test('the pots go home when he passes the Seer, also some of them, and he may le
   assert.equal(p.g.pots.filter((q) => q.where === 'shelf').length, p.g.found)
   assert.equal(p.g.figures.filter((f) => f.painted).length, p.g.found)
   assert.ok(!p.g.notes.painted)
+})
+
+test('as long as he has pots or the Seer paints, the Seer means: bring the paint; what counts is when the order is given', () => {
+  for (const calm of [false, true]) {
+    const p = new Play(8, fresh(), calm); p.theft()
+    assert.ok(!hasPaint(p.g)); p.find(false); assert.ok(hasPaint(p.g))
+    send(p.g, p.w, SEER.id)
+    // Until the last figure is painted, and then he still only stands there.
+    p.until(() => !hasPaint(p.g)); assert.ok(p.g.figures.filter((f) => f.painted).length === 1 && p.g.brush === null && p.g.row.length === 0)
+    p.until(() => !p.w.goal && p.w.mode === 'stand'); p.run(2000)
+    assert.ok(p.w.x === SEER.at && !p.w.used.seer && !p.w.due && !p.w.open)
+    send(p.g, p.w, SEER.id); p.run(2000); assert.equal(p.w.used.seer, 1)
+  }
+  // Every other thing is used as ever, also with pots; the Seer too without a game, and while the figures march.
+  const p = new Play(8); p.theft(); p.round(); assert.ok(hasPaint(p.g))
+  send(p.g, p.w, 'lamp'); assert.equal(p.w.goal?.use, 'lamp')
+  send(null, p.w, SEER.id); assert.equal(p.w.goal?.use, SEER.id)
+  send(p.g, p.w, SEER.id); assert.equal(p.w.goal?.use, null)
+  p.until(() => p.g.march !== null); assert.ok(!hasPaint(p.g)); p.run(2000); assert.ok(p.g.row.length === 5 && !hasPaint(p.g))
+  send(p.g, p.w, SEER.id); assert.equal(p.w.goal?.use, SEER.id)
 })
 
 test('at a later visit the painted five stand on the shelf and nothing happens until she is used', () => {

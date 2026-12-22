@@ -11,13 +11,13 @@ import { RobotPanel } from './RobotPanel'
 import type { SeerPanel } from './seer/SeerPanel'
 import { flight, HOME } from './rooms/workshop/flight.ts'
 import { extras, loadGame, type GameArt } from './game/draw'
-import { eyeX, oddsNow, stepGame, type Game } from './game/game.ts'
+import { eyeX, hasPaint, oddsNow, send, stepGame, type Game } from './game/game.ts'
 import { openGame, write } from './game/keep.ts'
 import { Odds, placeOdds } from './game/Odds'
 import { apart, type Rect } from './game/beside.ts'
-import { SPARKLE } from './game/places.ts'
+import { PAINT, SEER, SPARKLE } from './game/places.ts'
 import colours from './art/colours.json'
-import { climb, goUse, moving, nearest, newWorld, rowOf, spot, START, step, thing, things as all, walkTo, type Spot, type World } from './world.ts'
+import { climb, moving, nearest, newWorld, rowOf, spot, START, step, thing, things as all, walkTo, type Spot, type World } from './world.ts'
 
 /** The smallest finger target, in CSS px. */
 const TOUCH = 44
@@ -46,6 +46,8 @@ export function House() {
   /** The small game, from when its picture is there. */
   const play = useRef<{ game: Game; art: GameArt } | null>(null)
   const odds = useRef<HTMLDivElement>(null)
+  /** The Seer is to get his paint back. */
+  const [paint, setPaint] = useState(false)
   const [chance, setChance] = useState<ReturnType<typeof oddsNow>>(null)
   /** Sparkle as a thing to use. The double moves; the frame loop takes the button along. */
   const [guest, setGuest] = useState<Spot | null>(null)
@@ -269,6 +271,7 @@ export function House() {
       setGuest((g) => (g && w.guest && g.label === w.guest.label ? g : w.guest))
       if (!w.guest) setPointed((q) => (q === SPARKLE ? null : q))
       setChance(p && oddsNow(p.game))
+      setPaint(!!p && hasPaint(p.game))
       setXray(w.xray)
       setLog(talk.current.log)
       if (w.walked > 40) setMoved(true)
@@ -308,7 +311,7 @@ export function House() {
         if (open) { e.preventDefault(); shown.current.closePanel(true) }
       } else if ((e.key === 'Enter' || e.key === ' ') && !on?.closest('a, .robot-log, button:not(.house-thing)')) {
         e.preventDefault()
-        if (id && !e.repeat && !open) { look.current = null; goUse(world.current, id) }
+        if (id && !e.repeat && !open) { look.current = null; send(play.current?.game ?? null, world.current, id) }
       }
     }
     const up = (e: KeyboardEvent) => { const dir = dirOf(e.key); held.current = held.current.filter((d) => d !== dir) }
@@ -340,7 +343,7 @@ export function House() {
     if (e.detail > 0) dropFocus()
     if (asking) { closePanel(false); if (id === 'probe') return }
     look.current = null
-    goUse(world.current, id)
+    send(play.current?.game ?? null, world.current, id)
   }
   /** A switch of the page, pressed with a pointer, does not keep the Enter key. */
   const press = (e: MouseEvent, what: () => void) => { if (e.detail > 0) dropFocus(); what() }
@@ -348,6 +351,7 @@ export function House() {
   // For scripts/verify-house.mjs: read where he is, never written to by the page.
   useEffect(() => { Object.assign(window, { __house: { world: world.current, spot, talk: talk.current, game: () => play.current?.game, cam: () => cam.current, row: () => rowOf(world.current), scale: size.scale, whole: size.whole, map: size.map } }) }, [size])
 
+  const nameOf = (s: Spot) => (paint && s.id === SEER.id ? PAINT : s.label)
   const label = lit === SPARKLE ? guest : lit ? spot(lit) : null
   const css: CSSProperties = { width: size.w * size.scale, height: size.h * size.scale, imageRendering: size.k > 1 || size.scale * (window.devicePixelRatio || 1) < 1 ? 'auto' : undefined }
   return (
@@ -364,11 +368,12 @@ export function House() {
           {!size.map && <Odds odds={chance} boxes={odds} />}
         </div>
         <div className="house-things" ref={things} tabIndex={-1}>
-          {!size.map && all({ guest }).map(({ id, label: name, heard, box, room }) => {
+          {!size.map && all({ guest }).map((s) => {
+            const { id, heard, box, room } = s
             return (
               <button
                 key={id} type="button" className="house-thing" style={target(box, size.scale)} data-thing={id}
-                aria-label={`${name}${heard ? ` ${heard}` : ''}, ${place(room).name}`}
+                aria-label={`${nameOf(s)}${heard ? ` ${heard}` : ''}, ${place(room).name}`}
                 // Only a mouse that really moves: the picture also moves under one that rests.
                 onPointerMove={(e) => { if (e.pointerType === 'mouse' && (e.movementX || e.movementY)) setPointed(id) }}
                 onPointerDown={() => setPointed(id)}
@@ -382,7 +387,7 @@ export function House() {
             )
           })}
         </div>
-        {label && <span ref={tag} className="house-label" aria-hidden="true">{label.label}{!asking && !elsewhere && <kbd>Enter</kbd>}</span>}
+        {label && <span ref={tag} className="house-label" aria-hidden="true">{nameOf(label)}{!asking && !elsewhere && <kbd>Enter</kbd>}</span>}
         <p ref={bubble} role="status" className={`house-line${line ? '' : ' is-quiet'}`}>{line?.text}</p>
         {window.location.protocol !== 'file:' && <a className="nav-btn house-back" href="/">← Back to the site</a>}
         <div className="house-switches">

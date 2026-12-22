@@ -638,18 +638,31 @@ async function play(size, extra, how, name, seed) {
   for (let i = 0; i < 5; i++) { said.push(await catchHer(page, size, how, name)); check((await game(page)).found === i + 1, `${name}: found ${i + 1}`) }
   check(said.every((t) => t.length > 5) && said.at(-1) === 'I do your walk better.', `${name}: she said ${said}`)
   await phase(page, 'home')
-  // The pots home, the figures behind him.
-  if (how === 'keys') await goByKeys(page, { x: SPOTS.find((s) => s.id === 'seer').at, lane: 'ground' })
-  else {
-    // He opens his panel, the pots wait behind it, and hop home once it is closed.
-    await page.evaluate(() => document.querySelector('[data-thing=seer]').click())
-    await page.waitForSelector('dialog[open]')
-    const held = await game(page); await page.waitForTimeout(400)
-    check((await game(page)).now === held.now, `${name}: the game went on behind the Seer's panel`)
-    await page.keyboard.press('Escape')
-  }
-  await until(page, () => window.__house.game().march !== null, null, 40000)
+  // From another room to the Seer: he only brings the pots, and nothing opens over the painting.
+  const seer = SPOTS.find((s) => s.id === 'seer'), called = () => page.evaluate(() => document.querySelector('[data-thing=seer]').ariaLabel)
+  check((await game(page)).row > 0 && (await state(page)).lane === 'upper', `${name}: no pots behind him upstairs, ${JSON.stringify(await game(page))}`)
+  const paint = await called()
+  if (how === 'keys') {
+    for (let i = 0; i <= ids.length && (await page.evaluate(() => document.activeElement?.dataset?.thing)) !== 'seer'; i++) await page.keyboard.press('Tab')
+    await page.waitForTimeout(100)
+    const sign = await page.locator('.house-label').textContent()
+    check(sign.startsWith('Grey Seer: Give the paint back'), `${name}: the Seer's label is ${sign}`)
+    await page.keyboard.press('Enter')
+    // With Tab the camera looked at the things; from here on it is with him.
+    await page.waitForTimeout(300); await page.evaluate(() => { Object.assign(window.__walk, { unseen: 0, worst: 0 }) })
+  } else await page.evaluate(() => document.querySelector('[data-thing=seer]').click())
+  await until(page, () => document.querySelector('dialog[open]') || window.__house.game().march !== null, null, 40000)
+  await until(page, () => document.querySelector('dialog[open]') || (!window.__house.world.goal && window.__house.world.mode === 'stand'))
   await page.waitForTimeout(800)
+  const { x } = await state(page), g5 = await game(page)
+  check((await page.locator('dialog').count()) === 0 && g5.marches && g5.notes.painted && Math.abs(x - seer.at) < 3, `${name}: sent to the Seer with the pots, ${await page.locator('dialog').count()} pages open, he is at ${x}, ${JSON.stringify(g5)}`)
+  check(paint === 'Grey Seer: Give the paint back, workshop' && (await called()) === 'Grey Seer: Draw for him, workshop', `${name}: the Seer is called ${paint}, then ${await called()}`)
+  // Now he opens his panel, and the game waits behind it.
+  await page.keyboard.press('Enter')
+  await page.waitForSelector('dialog[open] #seer-title')
+  const held = await game(page); await page.waitForTimeout(400)
+  check((await game(page)).now === held.now, `${name}: the game went on behind the Seer's panel`)
+  await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('dialog'))
   await hold(page, STAIRS.foot + 20)
   check((await game(page)).row === 5, `${name}: ${JSON.stringify(await game(page))}`)
   // A later visit: painted figures, she sits at home, and nothing begins until she is used.

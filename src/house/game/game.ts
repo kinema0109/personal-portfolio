@@ -4,7 +4,7 @@
  * seen is in show.ts. The rules: docs/PIXEL_HOUSE_TRIAL.md.
  */
 import { FLOOR, place, PLACES, STAIRS, stairY, top, WALK, type Lane, type RoomId } from '../layout.ts'
-import { moving, rowOf, speak, type World } from '../world.ts'
+import { goUse, moving, rowOf, speak, walkTo, type World } from '../world.ts'
 import { draw, learn, odds, usual, type Notes } from './learn.ts'
 import { BESIDE, DOUBLE, guestAt, hide, HIDES, HOME, IDS, LINES, SEER, SPARKLE, spotOf, type PlaceId } from './places.ts'
 
@@ -355,6 +355,14 @@ function paint(g: Game, w: World) {
   if (g.march !== null) for (const [i, figure] of g.figures.entries())
     if (figure.where === 'shelf' && (w.calm || g.now - g.march >= i * T.file)) join(g, w, i, figure, figureHome(i), T.leap)
   if (g.march !== null) for (const [k, i] of g.row.entries()) g.figures[i].s = slot(w, k, ROW.figures)
+}
+
+/** He has pots behind him, or the Seer is painting. */
+export const hasPaint = (g: Game) => g.brush !== null || (g.march === null && g.row.length > 0)
+/** The visitor sends him to a thing. To the Seer he only brings the paint as long as there is any: what counts is now and not his arrival, for with reduced motion all is painted by then. */
+export function send(g: Game | null, w: World, id: string) {
+  if (g && id === SEER.id && hasPaint(g)) walkTo(w, SEER.at, SEER.lane)
+  else goUse(w, id)
 }
 
 /** The second Thọ: every step of the first, at the same distance, until a wall stops him. */

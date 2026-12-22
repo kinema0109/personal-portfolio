@@ -58,3 +58,5 @@ export const LINES = {
   usual: ({ room, always }: { room: RoomId; always: boolean }) => `You look in the ${place(room).name} first. ${always ? 'Every time.' : 'I noticed.'}`,
 }
 export const SEER = spot('seer')
+/** What his label says as long as there is paint to bring him. */
+export const PAINT = 'Grey Seer: Give the paint back'

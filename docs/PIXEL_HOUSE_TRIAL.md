@@ -216,7 +216,8 @@ edge, and she hurries. `Game.eye` says whom the camera is with; `House.tsx` obey
 
 **A round.** She carries the pots off on her head, with marks of paint for her first 160 units. She poses as one of nine things. Use the odd one: a pot
 comes over to him and hops behind him, and she is off to the next place. Four places, then a second Thọ upstairs who copies every step until a wall stops him. Within 90 units of the Seer the pots go
-home and he paints a figure for each; with all five painted they march behind Thọ. She sits in the study again; use her there for another round. Not found for 70 s she comes out herself, once before the
+home and he paints a figure for each; with all five painted they march behind Thọ. As long as there are pots behind Thọ or the Seer paints, the Seer's thing is called `Grey Seer: Give the paint back` and only
+sends Thọ to him (`send` in `game.ts`); his panel opens again after the last pot. She sits in the study again; use her there for another round. Not found for 70 s she comes out herself, once before the
 first find and twice a round. Reduced motion: nothing hops or runs, everything is where it belongs at once.
 
 | File in `src/house/game/` | What |

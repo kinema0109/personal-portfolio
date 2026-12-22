@@ -32,6 +32,10 @@ export interface RoomThing {
   picture?: string
   /** The stairs: using them takes him to this floor instead of holding his hand out. */
   go?: Lane
+  /** What a screen reader hears after the label, where a seeing visitor sees more than it says. */
+  heard?: string
+  /** The thing whose place it takes while it is there. */
+  instead?: string
 }
 export interface Spot extends RoomThing { room: RoomId; lane: Lane }
 
@@ -41,16 +45,25 @@ export const SPOTS: readonly Spot[] = PLACES.flatMap((p) => THINGS[p.id].map((t)
   sayAt: (t.sayAt ?? t.box[1]) + top(p.lane),
 })))
 export const spot = (id: string) => SPOTS.find((s) => s.id === id)!
+/** What he can use now: the things of the rooms, and the guest. */
+export const things = (w: Pick<World, 'guest'>): readonly Spot[] => (w.guest ? [...SPOTS.filter((s) => s.id !== w.guest!.instead), w.guest] : SPOTS)
+export const thing = (w: World, id: string) => (w.guest?.id === id ? w.guest : SPOTS.find((s) => s.id === id))
 
 export const SPEED = 50
 /** Along x on the stairs: 0.28 s a tread. */
 export const CLIMB = 32
+/** The same at a run: on a way longer than `far` or with an arrow held for `held` ms, but he walks the `last` units. */
+export const RUN = { speed: 110, climb: 58, far: 100, held: 700, last: 14 }
 /** Ground covered by one drawn walk frame: the drawn feet move back this far from one frame to the next. */
 export const STRIDE = 5
+/** The same for a run frame. */
+export const STRETCH = 9
 /** How long he holds his hand out, and when within that the thing answers. */
 const USE_MS = 520
 const USE_HIT = 220
 const REACH = 24
+/** A guest this near to his standing place comes before an ordinary thing. */
+const FIRST = 14
 /** A thing answers with a small movement of its own, at most this long; then what it opens is there. */
 export const ANSWER = 450
 
@@ -60,11 +73,13 @@ export interface World {
   /** The floor he walks on, or the stairs between them. */
   lane: Lane | 'stairs'
   face: 1 | -1
-  mode: 'stand' | 'walk' | 'use'
+  mode: 'stand' | 'walk' | 'run' | 'use'
   /** When the present mode began. */
   since: number
   /** Distance walked, which picks the walk frame. */
   walked: number
+  /** For how long an arrow is held the same way, or he goes after something that moves. */
+  held: number
   /** A place to walk to, and what to use there. */
   goal: { x: number; lane: Lane | 'stairs'; use: string | null } | null
   using: string | null
@@ -72,7 +87,10 @@ export interface World {
   /** How often each thing was used, and when last. A thing that switches is on while its count is even. */
   used: Record<string, number>
   reacted: Record<string, number>
-  say: { who: string; text: string; until: number } | null
+  /** `over`: the point the words stand above; who said them may have gone since. */
+  say: { who: string; text: string; until: number; over: readonly [x: number, y: number] } | null
+  /** One more thing whose place changes and which is sometimes not there. The game puts it here. */
+  guest: Spot | null
   /** A used thing about to open something, and the one that has; the page takes `open` and clears it. */
   due: { id: string; at: number } | null
   open: string | null
@@ -85,8 +103,8 @@ export interface World {
 /** Where he stands at first: as in the approved picture of the workshop. */
 export const START = { x: place('workshop').x + 141, room: place('workshop') }
 export const newWorld = (): World => ({
-  now: 0, x: START.x, lane: 'ground', face: 1, mode: 'stand', since: 0, walked: 0, goal: null, using: null,
-  hit: false, used: {}, reacted: {}, say: null,
+  now: 0, x: START.x, lane: 'ground', face: 1, mode: 'stand', since: 0, walked: 0, held: 0, goal: null, using: null,
+  hit: false, used: {}, reacted: {}, say: null, guest: null,
   due: null, open: null, xray: false, calm: false,
 })
 export const isOn = (w: World, id: string) => (w.used[id] ?? 0) % 2 === 0
@@ -95,6 +113,7 @@ export const isOn = (w: World, id: string) => (w.used[id] ?? 0) % 2 === 0
 export const rowOf = (w: World) => (w.lane === 'stairs' ? stairY(w.x) : top(w.lane) + FLOOR)
 const END: Record<Lane, number> = { ground: STAIRS.foot, upper: STAIRS.top }
 const enter = (w: World, mode: World['mode']) => { w.mode = mode; w.since = w.now }
+export const moving = (w: Pick<World, 'mode'>) => w.mode === 'walk' || w.mode === 'run'
 
 /** Walk to a place on either floor, by the stairs if need be. */
 export function walkTo(w: World, x: number, lane: Lane) {
@@ -103,7 +122,8 @@ export function walkTo(w: World, x: number, lane: Lane) {
 
 /** Walk to a thing and use it; for the stairs, take them. */
 export function goUse(w: World, id: string) {
-  const s = spot(id)
+  const s = thing(w, id)
+  if (!s) return
   if (s.go) walkTo(w, END[s.go], s.go)
   else w.goal = { x: s.at, lane: s.lane, use: id }
 }
@@ -113,10 +133,12 @@ const away = (w: World, s: Spot) => (w.lane !== s.lane ? Infinity : Math.min(Mat
 
 /** What Enter would use from here: the thing whose standing place is nearest and within reach; between those places, the thing he is in front of. */
 export function nearest(w: World): string | null {
+  if (w.guest?.lane === w.lane && Math.abs(w.x - w.guest.at) <= FIRST) return w.guest.id
+  const all = things(w)
   for (const far of [(s: Spot) => (w.lane === s.lane ? Math.abs(w.x - s.at) : Infinity), (s: Spot) => away(w, s)]) {
     let best: string | null = null
     let reach = REACH
-    for (const s of SPOTS) {
+    for (const s of all) {
       const d = far(s)
       if (d < reach) { reach = d; best = s.id }
     }
@@ -140,14 +162,28 @@ function settle(w: World) {
   else w.goal = { x: w.x + climbed(w.x) - tread * STAIRS.tread, lane: 'stairs', use: null }
 }
 
+export function speak(w: World, who: Spot, text: string) {
+  w.say = { who: who.id, text, until: w.now + 3600, over: [who.box[0] + who.box[2] / 2, who.sayAt ?? who.box[1]] }
+}
+
 /** The moment his hand reaches the thing. */
 function react(w: World, id: string) {
+  const s = thing(w, id)
+  if (!s) return
   w.reacted[id] = w.now
   w.used[id] = (w.used[id] ?? 0) + 1
-  const { say, opens } = spot(id)
+  const { say, opens } = s
   if (opens === 'xray') w.xray = !w.xray
   else if (opens) w.due = { id, at: w.now + (w.calm ? 0 : ANSWER) }
-  if (say) w.say = { who: id, text: say, until: w.now + 3600 }
+  if (say) speak(w, s, say)
+}
+
+/** What is left of the way to his goal, with the stairs. */
+function way({ x, lane, goal }: World) {
+  if (!goal) return Infinity
+  if (goal.lane === lane || goal.lane === 'stairs') return Math.abs(goal.x - x)
+  const end = END[goal.lane]
+  return Math.abs(goal.x - end) + (lane === 'stairs' ? Math.abs(end - x) : Math.abs(END[lane] - x) + STAIRS.foot - STAIRS.top)
 }
 
 /** Advances the house by `ms`; `push` is the held arrow key (-1, 0 or 1). */
@@ -157,6 +193,12 @@ export function step(w: World, ms: number, push: -1 | 0 | 1) {
   if (w.say && w.now > w.say.until) w.say = null
 
   if (push !== 0) w.goal = null
+  // The goal goes with a guest that moves; if it is gone, he only walks to where it was.
+  const after = w.goal?.use ? thing(w, w.goal.use) : null
+  const moved = !!after && after.at !== w.goal!.x
+  if (after) w.goal!.x = after.at
+  else if (w.goal) w.goal.use = null
+  w.held = push !== 0 ? (push === w.face ? w.held + ms : 0) : moved ? w.held + ms : 0
   // Whoever walks on does not want it any more.
   if (push !== 0 || w.goal) w.due = null
   if (w.due && w.now >= w.due.at) { w.open = w.due.id; w.due = null }
@@ -167,41 +209,58 @@ export function step(w: World, ms: number, push: -1 | 0 | 1) {
     w.using = null
     enter(w, 'stand')
   }
-  if (push === 0 && !w.goal && w.lane === 'stairs' && w.mode === 'walk') settle(w)
+  if (push === 0 && !w.goal && w.lane === 'stairs' && moving(w)) settle(w)
 
   // The floor this move ends on, and how far it goes on the one he is on.
   const on = w.lane
   const to = push !== 0 ? (on === 'stairs' ? (push < 0 ? 'upper' : 'ground') : on) : w.goal?.lane
-  if (to === undefined) { if (w.mode === 'walk') enter(w, 'stand'); return }
+  if (to === undefined) { if (moving(w)) enter(w, 'stand'); return }
   const end = on !== to ? END[on === 'stairs' ? (to as Lane) : on]
     : w.goal ? w.goal.x : push < 0 ? WALK[on as Lane].min : WALK[on as Lane].max
 
   const left = Math.abs(end - w.x)
   if (left > 0) {
-    const want = ((on === 'stairs' ? CLIMB : SPEED) * ms) / 1000
+    const far = way(w)
+    const runs = w.held >= RUN.held || (!!w.goal && far > RUN.last && (far > RUN.far || w.mode === 'run'))
+    const want = ((on === 'stairs' ? (runs ? RUN.climb : CLIMB) : runs ? RUN.speed : SPEED) * ms) / 1000
     w.face = end > w.x ? 1 : -1
-    const moved = Math.min(want, left)
-    w.x = moved === left ? end : w.x + w.face * moved
-    w.walked += moved
-    if (w.mode !== 'walk') enter(w, 'walk')
+    const gone = Math.min(want, left), mode = runs ? 'run' : 'walk'
+    w.x = gone === left ? end : w.x + w.face * gone
+    w.walked += gone
+    if (w.mode !== mode) enter(w, mode)
     if (left > want) return
   }
   if (on !== to) { w.lane = on === 'stairs' ? to : 'stairs'; return }
-  if (push !== 0) { w.face = push; if (left === 0 && w.mode === 'walk') enter(w, 'stand'); return }
+  if (push !== 0) { w.face = push; if (left === 0 && moving(w)) enter(w, 'stand'); return }
   const { use } = w.goal!
   w.goal = null
   if (use) {
-    w.face = spot(use).face
+    w.face = after!.face
     w.using = use
     w.hit = false
     enter(w, 'use')
-  } else if (w.mode === 'walk') enter(w, 'stand')
+  } else if (moving(w)) enter(w, 'stand')
 }
 
 /** The drawn walk frame, and how far (-2..2) he has moved past the moment it was drawn for. */
 export function walkPose(walked: number): { frame: number; past: number } {
   const units = Math.floor(walked)
   return { frame: Math.floor(units / STRIDE) % 8, past: (units % STRIDE) - 2 }
+}
+
+/** The same for a run: past is -4..4. */
+export function runPose(ran: number): { frame: number; past: number } {
+  const units = Math.floor(ran)
+  return { frame: Math.floor(units / STRETCH) % 8, past: (units % STRETCH) - 4 }
+}
+
+/** The name of his frame in tho.json on level floor. He blinks and breathes while he stands, but not with reduced motion. */
+export function frameOf(w: Pick<World, 'mode' | 'walked' | 'now' | 'since'>, still: boolean): string {
+  if (w.mode === 'walk') return `walk${walkPose(w.walked).frame}`
+  if (w.mode === 'run') return `run${runPose(w.walked).frame}`
+  if (w.mode === 'use') return 'reach'
+  const idle = (w.now - w.since) % 3900
+  return still ? 'idle0' : idle > 3780 ? 'idle2' : Math.floor(idle / 950) % 2 === 1 ? 'idle1' : 'idle0'
 }
 
 /** Rows of his cell: the hips stay with the body, the shoes stay on the floor, the legs lean between. */

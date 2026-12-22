@@ -10,7 +10,8 @@ function tick(w: World, push: -1 | 0 | 1 = 0) {
   step(w, 16, push)
   if (w.lane === 'stairs') assert.ok(w.x >= STAIRS.top && w.x <= STAIRS.foot, `on the stairs at ${w.x}`)
   else assert.ok(w.x >= WALK[w.lane].min && w.x <= WALK[w.lane].max, `out of the house at ${w.x}`)
-  assert.ok(Math.abs(w.x - x) <= 1 && Math.abs(rowOf(w) - y) <= 2, `jumped from ${x},${y} to ${w.x},${rowOf(w)}`)
+  // At a run 110 units a second are 1.76 in 16 ms; on the stairs 58 are 0.93, and a riser is at most 1.84 times as steep.
+  assert.ok(Math.abs(w.x - x) <= 1.77 && Math.abs(rowOf(w) - y) <= 2, `jumped from ${x},${y} to ${w.x},${rowOf(w)}`)
 }
 const run = (w: World, ms: number, push: -1 | 0 | 1 = 0) => { for (let t = 0; t < ms; t += 16) tick(w, push) }
 const until = (w: World, done: () => boolean, push: -1 | 0 | 1 = 0) => { let n = 0; while (!done()) { assert.ok(n++ < 6000, 'stuck'); tick(w, push) } }
@@ -38,7 +39,8 @@ test('from every room to every other room, by tap and by keys', () => {
 
 test('a change of mind anywhere on the stairs, by keys, by tap and by the arrows', () => {
   for (const [from, to] of [['ground', 'upper'], ['upper', 'ground']] as const)
-    for (let after = 0; after < 6900; after += 230) for (const how of ['keys', 'tap', 'arrows']) {
+    // At a run the whole flight takes 4.2 s: every moment here is still on it.
+    for (let after = 0; after < 3900; after += 130) for (const how of ['keys', 'tap', 'arrows']) {
       const w = newWorld()
       w.lane = from; w.x = from === 'ground' ? STAIRS.foot : STAIRS.top
       climb(w, to); run(w, after)

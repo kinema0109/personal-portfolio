@@ -24,3 +24,6 @@ public/cv/*.pdf
 # The public CV (email only, no phone) is the one exception, rebuilt from the LaTeX source without its
 # \phone line. It has its own name so it never collides with the private copy above.
 !public/cv/hoang-cong-tho-cv-public.pdf
+
+# Python
+__pycache__/

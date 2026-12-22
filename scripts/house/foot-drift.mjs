@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import { inflateSync } from 'node:zlib'
 import { FLOOR, rise, STAIRS, stairY, STOREY } from '../../src/house/layout.ts'
-import { climbPose, lean, newWorld, step, STRIDE, walkPose } from '../../src/house/world.ts'
+import { climbPose, lean, newWorld, runPose, step, STRETCH, STRIDE, walkPose, walkTo } from '../../src/house/world.ts'
 
 const art = new URL('../../src/house/art/', import.meta.url)
 const sprites = JSON.parse(readFileSync(new URL('tho.json', art), 'utf8'))
@@ -63,6 +63,26 @@ for (const [side, row, first] of [['near', 72, 0], ['far', 72, 4]]) {
   }
   console.log(`${side} foot: down for ${seen.length} screen frames, drifts ${drift} unit(s)`)
   worst = Math.max(worst, drift)
+}
+// At a run one shoe is down for three frames of nine units, then none for one.
+{
+  const w = newWorld(), solid = (frame) => { const [ax, ay, cw] = sprites[`run${frame}`]; let l = null, r = null; for (let x = 0; x < cw; x++) if (walk(ax + x, ay + 72)) { l ??= x; r = x } return l === null ? null : [l, r] }
+  let print = null, last = null, seen = 0
+  w.x = 400
+  walkTo(w, 1500, 'ground')
+  while (w.mode !== 'run' || w.walked < 16 * STRETCH) {
+    step(w, 1000 / 60, 0)
+    const { frame, past } = runPose(w.walked), s = solid(frame)
+    if (frame % 4 === 3) { if (s) throw Error(`run${frame} touches the floor`); print = null; continue }
+    const at = s.map((x) => Math.round(w.x) + x + lean(72, past))
+    // Flat for two frames, then on its toe.
+    if (print && frame % 4 === last) worst = Math.max(worst, Math.max(Math.abs(at[0] - print[0]), Math.abs(at[1] - print[1])))
+    else if (print && frame % 4 === 1) worst = Math.max(worst, Math.abs(at[0] - print[0]))
+    else if (print) worst = Math.max(worst, Math.abs(at[1] - print[1]))
+    if (!print || frame % 4 !== last) print = at
+    last = frame % 4; seen++
+  }
+  console.log(`run: ${seen} screen frames with a shoe down, worst of walk and run ${worst} unit(s)`)
 }
 if (worst > 1) process.exitCode = 1
 

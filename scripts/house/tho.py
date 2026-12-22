@@ -92,6 +92,57 @@ def walk(i):
     def one(phase, near): sx, lift, shoe = POSE[phase % 8]; return leg(int(round(CX - 4.6 + (-1 if near else 2))) + sx, 72 - lift, shoe, near, 44.5 + bob, 2 if lift == 0 else 1, 11.2, 10.5)
     return body(merge((one(i + 4, False), 0), (one(i, True), 0)), i, bob)
 
+# ---- running: two steps cover 72 units of floor, nine a frame; a shoe is down for three frames, then both are off the floor for one
+# (shoe x from mid-stance, lift, shoe) for phases 0-7: lands, under him, pushes off, then the swing: kicked up behind, passing, knee forward, reaching
+RUN_POSE = [(9, 0, 'flat'), (0, 0, 'flat'), (-9, 0, 'toe'), (-15, 7, 'toe'), (-13, 14, 'toe'), (-5, 13, 'toe'), (6, 9, 'flat'), (13, 4, 'heel')]
+RUN_BOB = [1, 2, 0, -2]                                  # how far the body is down; in the fourth frame of a step he is in the air
+LEAD = 2                                             # the shoulders lead the hips by two units
+def leaned(g, bob):
+    """the upper body: every row slides forward the more the higher it is; the head and neck go with the shoulders in one piece"""
+    out = blank()
+    for y in range(43):
+        dx = LEAD if y < 29 else round(LEAD * (42 - y) / 13)
+        for x in np.nonzero(g[y] != '.')[0]:
+            if 0 <= y + bob < CH: out[y + bob, x + dx] = g[y, x]
+    out[26 + bob, OX + 21 + LEAD] = 'k'                                                                                # the collar's tip, which the hanging arm covers
+    return out
+FIST = ['.kkkk.', 'kttsskk', 'ktsssuk', 'kutsssk', '.kuuuk.', '..kkk..']
+def bent_arm(shoulder, elbow, hand, near, held=True):
+    """a bent arm in his three jacket tones, as in `reach`, and his fist (`held`: not when it is hidden behind him)"""
+    fist = blank(); hx, hy = hand
+    if not held: hand = (elbow[0] - 3, elbow[1] + 3)                                                                    # the forearm too is hidden
+    for j, r in enumerate(FIST):
+        for k, ch in enumerate(r):
+            if ch != '.': fist[hy - 3 + j, hx - 3 + k] = ch
+    m = limb([shoulder, elbow, hand], (4.1, 3.5, 2.5) if near else (3.4, 3.0, 2.3), 'bba') != '.'; low = np.zeros_like(m); low[:-2] = m[2:]
+    a = blank(); a[m] = 'a' if near else 'b'; a[m & ~low] = 'b' if near else 'c'; e = np.array(elbow, float); v = (np.array(shoulder) + hand) / 2 - e; v /= np.hypot(*v)
+    for t in (-1, 0, 1): x, y = np.rint(e + v * t).astype(int); a[y, x] = 'b' if near else 'c'                       # the fold in the elbow
+    out = blank(); over(out, outline(a)); held and over(out, fist); return out
+# elbow and hand from the shoulder, for a swing from 0 (elbow far back, fist at the hip) to 4 (elbow at the side, fist before the chest)
+ELBOW = [((-7, 6), (-1, 11)), ((-5, 7), (2, 10)), ((-2, 8), (6, 8)), ((-1, 9), (10, 6)), ((0, 9), (12, 3))]
+RUN_ARMS = [0, 0, 2, 3, 4, 4, 2, 1]                     # the near arm swings against the near leg
+def one_arm(i, near, bob):
+    x, y = (OX + 8 + LEAD, 32 + bob) if near else (OX + 19 + LEAD + (RUN_ARMS[(i + 4) % 8] == 0), 32 + bob); (ex, ey), (hx, hy) = ELBOW[RUN_ARMS[i % 8] if near else RUN_ARMS[(i + 4) % 8]]
+    return bent_arm((x, y), (x + ex, y + ey), (x + hx, y + hy), near, near or RUN_ARMS[(i + 4) % 8] > 0)
+def run(i):
+    bob = RUN_BOB[i % 4]
+    def one(phase, near):
+        sx, lift, shoe = RUN_POSE[phase % 8]; return leg(int(round(CX - 4.6 + (-1 if near else 2))) + sx, 72 - lift, shoe, near, 44.5 + bob, 2, 11.4, 10.7)
+    legs = tidy(merge((one(i + 4, False), 0), (one(i, True), 0)))
+    return no_crumbs(merge((one_arm(i, False, bob), 0), (legs, 0), (leaned(torso, bob), 0), (one_arm(i, True, bob), 0)), bob)
+def no_crumbs(g, bob):
+    """crumbs of jacket, shirt or hand under four units, left between two outlines, become outline"""
+    for kind in ('abc', 'ef', 'stu'):
+        left = {(y, x) for y, x in zip(*np.nonzero(np.isin(g, list(kind)))) if 25 + bob <= y < 50}
+        while left:
+            patch = [left.pop()]
+            for y, x in patch:
+                for n in ((y + 1, x), (y - 1, x), (y, x + 1), (y, x - 1)):
+                    if n in left: left.remove(n); patch.append(n)
+            if len(patch) < 4:
+                for p in patch: g[p] = 'k'
+    return g
+
 # ---- standing
 def breath(g): g = g.copy(); g[1:36] = g[0:35].copy(); return g
 def blink(g):
@@ -111,7 +162,9 @@ def reach():
         for k, ch in enumerate(r):
             if ch != '.': arm[30 + j, OX + 25 + k] = ch
     return merge((base, 0), (arm, 0))
-FRAMES = {'idle0': S, 'idle1': breath(S), 'idle2': blink(S), 'reach': reach(), **{f'walk{i}': walk(i) for i in range(8)}}
+FRAMES = {'idle0': S, 'idle1': breath(S), 'idle2': blink(S), 'reach': reach(), **{f'walk{i}': walk(i) for i in range(8)}, **{f'run{i}': run(i) for i in range(8)}}
+# how far his head is from where it is in idle0, for what is laid on it (sparkle.py)
+HEAD_AT = {'idle0': [0, 0], 'idle1': [0, 1], 'idle2': [0, 0], 'reach': [0, 0], **{f'walk{i}': [0, 1 if i % 4 in (0, 1) else 0] for i in range(8)}, **{f'run{i}': [LEAD, RUN_BOB[i % 4]] for i in range(8)}}
 
 # ---- climbing: a foot stands on tread j while the body is between j + LAND and j + OFF
 LAND, OFF = -.66, .42

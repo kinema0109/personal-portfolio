@@ -271,11 +271,12 @@ async function byTap(size, extra, name, part) {
     // screen, so the spot is found in the frame he passes the lower third: he runs, and the picture changes floors soon.
     await press('upstairs')
     await until(page, () => window.__house.world.lane === 'stairs')
-    await page.evaluate(() => { window.__slow = true })
+    // A finger's width off every thing: a touch screen gives a near miss to the button beside it.
+    await page.evaluate(() => { window.__slow = true; window.__clear = (x, y) => ![-24, 0, 24].some((dx) => [-24, 0, 24].some((dy) => document.elementFromPoint(x + dx, y + dy)?.closest('button, a'))) })
     const p = await (await until(page, ([from, row]) => {
       const h = window.__house, c = h.cam()
       if (h.world.lane !== 'stairs' || h.row() >= from) return null
-      for (let r = row; r < row + 140; r += 10) for (let x = 20; x < innerWidth - 20; x += 10) { const y = (r - c.y) * h.scale, el = document.elementFromPoint(x, y); if (el?.closest('.house') && !el.closest('button, a')) return { x, y } }
+      for (let r = row; r < row + 140; r += 10) for (let x = 20; x < innerWidth - 20; x += 10) { const y = (r - c.y) * h.scale; if (y < innerHeight - 24 && window.__clear(x, y)) return { x, y } }
       return null
     }, [top('ground') + 180, top('ground') + 150])).jsonValue()
     await tap(p.x, p.y)
@@ -289,9 +290,8 @@ async function byTap(size, extra, name, part) {
     check((await page.locator('.house-thing').count()) === (map ? 0 : ids.length), `${name}: things on the map`)
     await page.waitForTimeout(400)
     const q = await page.evaluate((row) => { const h = window.__house, c = h.cam(), y = (row - c.y) * h.scale
-      // A finger's width off every thing: a touch screen gives a near miss to the button beside it.
       let x = innerWidth * 0.8
-      while ([-24, 0, 24].some((dx) => [-24, 0, 24].some((dy) => document.elementFromPoint(x + dx, y + dy)?.closest('button')))) x += 4
+      while (!window.__clear(x, y)) x += 4
       return { x, y }
     }, FLOOR + 9)
     await tap(q.x, q.y)

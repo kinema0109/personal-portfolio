@@ -24,7 +24,7 @@ six have their pictures in `tests/fixtures/house-<room>.png`, and the page shows
 - `node scripts/house/foot-drift.mjs`: from the drawn pixels, how far the planted shoe drifts on the floor (limit 1) and is off its tread (limit 2).
 - `node scripts/verify-house.mjs [URL] [WORDS]`: the real page by keys and by tap at 1440, 768 and 390 px, with and without reduced motion: every room and back, the
   stairs, every thing and what it opens, the robot's requests, the X-ray, the Seer's panel; then the frame rate with a CPU slowed 6 times. WORDS runs only the parts whose name holds them:
-  `walks` is all but the frame rate, `frames` the frame rate alone, `library` one room, `seer` his panel. The walks run two at a time on a fast clock and paint nothing, about five minutes in all; one walk, the
+  `walks` is all but the frame rate, `frames` the frame rate alone, `library` one room, `seer` his panel. The walks run two at a time on a fast clock and paint nothing, about seven minutes in all; one walk, the
   Seer's panel and the frame rate run as a visitor sees them. Measure the frame rate alone and on the built page (`npx vite preview`), never on the dev server.
 
 The browser checks need `npm install --no-save --package-lock=false playwright`. The Python scripts need Pillow and numpy, and `node` for the plan.

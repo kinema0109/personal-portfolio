@@ -1,1 +1,1 @@
-{"sky": "#161a2b", "grass": "#26352f", "glow": "#f2d29a", "data": "#3fa7ff", "data2": "#9fd8ff"}
+{"sky": "#161a2b", "grass": "#26352f", "glow": "#f2d29a", "data": "#3fa7ff", "data2": "#9fd8ff", "lead": "#2f6fb5", "xsteps": [16, 27, 37, 47, 62, 84, 112, 150, 200], "xblue": ["#0a0f1f", "#0f1730", "#14203f", "#1a2a51", "#223866", "#2d4d84", "#3d68a6", "#5a8fcb", "#93c3ee", "#d3ebff"]}

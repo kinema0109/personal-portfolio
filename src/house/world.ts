@@ -2,8 +2,16 @@
  * The walkable house without its pictures: where things stand, how Thọ walks to them, also by the stairs, and what
  * happens when he uses them. No DOM here, so tests/house.test.ts can walk him through it. All positions are scene units.
  */
+import type { CaseId } from '../content/caseDiagrams.ts'
+import type { ProjectId } from '../content/types.ts'
 import { climbed, FLOOR, place, PLACES, STAIRS, stairY, top, WALK, type Lane, type RoomId } from './layout.ts'
 import { THINGS } from './rooms/things.ts'
+
+/**
+ * What a thing opens: a project's page, a case study or another page of the site (pages.ts), the robot's panel, or the X-ray, which
+ * it switches. Four ids name both a project and a case study: alone they mean the project, with `case:` before them the study.
+ */
+export type Opens = ProjectId | Exclude<CaseId, ProjectId> | `case:${CaseId}` | 'projects' | 'gallery' | 'cv' | 'contact' | 'robot' | 'xray'
 
 /** One thing he can use, as its room describes it. Positions count from the room's own top left corner. */
 export interface RoomThing {
@@ -18,6 +26,10 @@ export interface RoomThing {
   /** A short line, said after the action has begun; `sayAt` is the row it is said from, if not the top of the box. */
   say?: string
   sayAt?: number
+  /** What opens after the thing has answered him, see `ANSWER`. */
+  opens?: Opens
+  /** With `opens: 'gallery'`: the picture it starts with, by its `file` in src/content/gallery.ts. */
+  picture?: string
   /** The stairs: using them takes him to this floor instead of holding his hand out. */
   go?: Lane
 }
@@ -39,6 +51,8 @@ export const STRIDE = 5
 const USE_MS = 520
 const USE_HIT = 220
 const REACH = 24
+/** A thing answers with a small movement of its own, at most this long; then what it opens is there. */
+export const ANSWER = 450
 
 export interface World {
   now: number
@@ -59,6 +73,13 @@ export interface World {
   used: Record<string, number>
   reacted: Record<string, number>
   say: { who: string; text: string; until: number } | null
+  /** A used thing about to open something, and the one that has; the page takes `open` and clears it. */
+  due: { id: string; at: number } | null
+  open: string | null
+  /** The house with its lid off. */
+  xray: boolean
+  /** Reduced motion: nothing moves in answer, so nothing waits for it. */
+  calm: boolean
 }
 
 /** Where he stands at first: as in the approved picture of the workshop. */
@@ -66,6 +87,7 @@ export const START = { x: place('workshop').x + 141, room: place('workshop') }
 export const newWorld = (): World => ({
   now: 0, x: START.x, lane: 'ground', face: 1, mode: 'stand', since: 0, walked: 0, goal: null, using: null,
   hit: false, used: {}, reacted: {}, say: null,
+  due: null, open: null, xray: false, calm: false,
 })
 export const isOn = (w: World, id: string) => (w.used[id] ?? 0) % 2 === 0
 
@@ -89,15 +111,18 @@ export function goUse(w: World, id: string) {
 /** Measured to the thing as well as to its standing place, so standing right in front counts. */
 const away = (w: World, s: Spot) => (w.lane !== s.lane ? Infinity : Math.min(Math.abs(w.x - s.at), Math.abs(w.x - (s.box[0] + s.box[2] / 2)) + 4))
 
-/** What Enter would use from here: the thing whose standing place is nearest and within reach. */
+/** What Enter would use from here: the thing whose standing place is nearest and within reach; between those places, the thing he is in front of. */
 export function nearest(w: World): string | null {
-  let best: string | null = null
-  let reach = REACH
-  for (const s of SPOTS) {
-    const d = away(w, s)
-    if (d < reach) { reach = d; best = s.id }
+  for (const far of [(s: Spot) => (w.lane === s.lane ? Math.abs(w.x - s.at) : Infinity), (s: Spot) => away(w, s)]) {
+    let best: string | null = null
+    let reach = REACH
+    for (const s of SPOTS) {
+      const d = far(s)
+      if (d < reach) { reach = d; best = s.id }
+    }
+    if (best) return best
   }
-  return best
+  return null
 }
 
 /** Up or Down: takes the stairs from their foot or their top, and changes his mind in the middle of them. */
@@ -119,7 +144,9 @@ function settle(w: World) {
 function react(w: World, id: string) {
   w.reacted[id] = w.now
   w.used[id] = (w.used[id] ?? 0) + 1
-  const { say } = spot(id)
+  const { say, opens } = spot(id)
+  if (opens === 'xray') w.xray = !w.xray
+  else if (opens) w.due = { id, at: w.now + (w.calm ? 0 : ANSWER) }
   if (say) w.say = { who: id, text: say, until: w.now + 3600 }
 }
 
@@ -130,6 +157,9 @@ export function step(w: World, ms: number, push: -1 | 0 | 1) {
   if (w.say && w.now > w.say.until) w.say = null
 
   if (push !== 0) w.goal = null
+  // Whoever walks on does not want it any more.
+  if (push !== 0 || w.goal) w.due = null
+  if (w.due && w.now >= w.due.at) { w.open = w.due.id; w.due = null }
 
   if (w.mode === 'use') {
     if (!w.hit && age >= USE_HIT) { w.hit = true; react(w, w.using!) }

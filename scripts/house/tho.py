@@ -1,14 +1,14 @@
 """Every frame of Tho, cut and assembled from the approved standing figure (THO in figures.py). His head is never redrawn: it only
 moves with the body. Writes src/house/art/tho.png, tho.json and climb.png: py scripts/house/tho.py
-tho.png holds the frames three times, one below the other: as he is, then with every colour at lamp level 1 and 2. The page takes the
-lit edge from those (src/house/draw.ts). climb.png has one frame per unit of floor: 18 columns, rows 0-2 up, 3-5 down, six groups of
+tho.png holds the frames four times, one below the other: as he is, with every colour at lamp level 1 and 2, and for a room whose lamp is off.
+The page takes the lit edge from the second and third (src/house/draw.ts). climb.png has one frame per unit of floor: 18 columns, rows 0-2 up, 3-5 down, six groups of
 nine: first tread, second, any even one, any odd one, last tread, upper floor. Row 6 has the same twelve groups standing still, both shoes down."""
 import json
 from pathlib import Path
 import numpy as np
 from PIL import Image
 from figures import THO, THO_PAL
-from hand import OUTLINE, lit, rgb
+from hand import OUTLINE, dim, lit, rgb
 
 OX, CW, CH, SOLES = 10, 52, 88, 73                   # the 29-wide figure sits at column 10 of a cell; 15 rows below his soles are for the lower tread
 RISE, TREAD, TREADS = 11, 9, 24                      # the flight, as in layout.ts
@@ -136,13 +136,14 @@ def climb(n, up, still=False):
     return body(merge((one(False), 0), (one(True), 0)), 2 if still else int((s % 2) * 4 + 6) % 8, 1)
 GROUPS = [0, 1, 2, 3, TREADS - 1, TREADS]
 
-def rgba(g, light=0):
+def rgba(g, tone=lambda c: c):
     a = np.zeros((*g.shape, 4), np.uint8)
-    for k, v in THO_PAL.items(): a[g == k] = [*(rgb(v) if v == OUTLINE else lit(rgb(v), light)), 255]
+    for k, v in THO_PAL.items(): a[g == k] = [*(rgb(v) if v == OUTLINE else tone(rgb(v))), 255]
     return a
 if __name__ == '__main__':
     art = Path(__file__).resolve().parents[2] / 'src' / 'house' / 'art'; n = len(FRAMES)
-    Image.fromarray(np.vstack([np.hstack([rgba(g[:SOLES], l) for g in FRAMES.values()]) for l in (0, 1, 2)])).save(art / 'tho.png', optimize=True)
+    TONES = lambda c: c, lambda c: lit(c, 1), lambda c: lit(c, 2), dim
+    Image.fromarray(np.vstack([np.hstack([rgba(g[:SOLES], t) for g in FRAMES.values()]) for t in TONES])).save(art / 'tho.png', optimize=True)
     (art / 'tho.json').write_text(json.dumps({k: [i * CW, 0, CW, SOLES] for i, k in enumerate(FRAMES)}) + '\n', 'utf8', newline='\n')
     big = np.zeros((7 * CH, 18 * CW, 4), np.uint8)
     for r, up in enumerate((True, False)):

@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
+import { abovePanel, aimX, aimY, ALL, fit, inRow, panelRoom } from '../src/house/camera.ts'
 import { climbed, FLOOR, PLACES, rise, STAIRS, stairY, STOREY, top, WALK, type Lane } from '../src/house/layout.ts'
-import { climb, climbPose, goUse, HIP, isOn, lean, lightOn, nearest, newWorld, rowOf, SPOTS, step, STRIDE, treads, walkPose, walkTo, type World } from '../src/house/world.ts'
+import { climb, climbPose, goUse, HIP, isOn, lean, lightOn, nearest, newWorld, rowOf, SPOTS, START, step, STRIDE, treads, walkPose, walkTo, type World } from '../src/house/world.ts'
 
 /** Every step of every test: inside the house, on a floor or on the stairs, and no jump. */
 function tick(w: World, push: -1 | 0 | 1 = 0) {
@@ -157,5 +158,51 @@ test('on the stairs one or two treads carry him, right under him', () => {
     const on = treads(x, face)
     assert.ok(on.length >= 1 && on.length <= 2, `${on.length} treads at ${x}`)
     for (const n of on) assert.ok(Math.abs(climbed(x) - n * STAIRS.tread) <= 6)
+  }
+})
+
+/** Width, height, device pixels per CSS pixel. */
+const SCREENS = [[1440, 900, 1], [1920, 1080, 1], [1440, 900, 2], [768, 1024, 2], [390, 844, 3], [844, 390, 3]] as const
+
+test('the whole house is on every screen, both ends and both floors, until he walks out into the garden', () => {
+  for (const [w, h, dpr] of SCREENS) for (const still of [false, true]) {
+    const size = fit(w, h, dpr, true), name = `${w}x${h}@${dpr}`
+    for (const x of [320, 860, START.x, WALK.ground.max]) {
+      const left = aimX(x, size, still), up = aimY(STOREY + FLOOR, size, still)
+      assert.ok(left <= ALL.left && left + w / size.scale >= ALL.right - 1, `${name}: ${left} to ${left + w / size.scale}`)
+      assert.ok(up <= ALL.top && up + h / size.scale >= ALL.bottom - 1, `${name}: ${up} to ${up + h / size.scale}`)
+    }
+    const out = aimX(WALK.ground.min, size, still)
+    assert.ok(out <= WALK.ground.min && out + w / size.scale > WALK.ground.min, `${name}: he is off screen in the garden`)
+    const px = size.scale * dpr
+    if (size.k === 1 && px >= 1) assert.ok(Math.abs(px - Math.round(px)) < 1e-9, `${name}: ${px} px a unit`)
+    assert.equal(size.map, size.scale < 0.75)
+  }
+  assert.deepEqual(SCREENS.map(([w, h, dpr]) => fit(w, h, dpr, true).map), [false, false, false, true, true, true])
+})
+
+test('the robot and the cabinet stay in view above its panel', () => {
+  for (const [w, h, dpr] of [[1440, 900, 1], [768, 1024, 2], [390, 844, 3]] as const) for (const xray of [false, true]) {
+    const size = fit(w, h, dpr, false), edge = h - 8 - panelRoom(size, xray)
+    const at = abovePanel({ x: aimX(START.x, size, false), y: aimY(STOREY + FLOOR, size, false) }, size, edge, false, xray)
+    for (const id of ['probe', 'cabinet']) {
+      const [x, y, bw, bh] = SPOTS.find((s) => s.id === id)!.box
+      assert.ok(x >= at.x && x + bw <= at.x + w / size.scale && (y - at.y) * size.scale >= 64 && (y + bh - at.y) * size.scale <= edge, `${id} at ${w}`)
+    }
+  }
+})
+
+test('number boxes: on screen, clear of each other, each on its own line, or left out', () => {
+  for (const width of [390, 768, 1440]) for (let from = -900; from < width; from += 7) for (const scale of [1, 7 / 3, 4]) {
+    const boxes = [[90, 74, 150], [350, 334, 172], [398, 411, 110]].map(([line, mid, w]) => ({ line: from + line * scale, want: from + mid * scale - w / 2, w }))
+    const left = inRow(boxes, width)
+    let last = -Infinity
+    left.forEach((x, i) => {
+      const { line, w } = boxes[i]
+      if (x === null) return
+      assert.ok(x >= 8 && x + w <= width - 8 && x >= last + 8 && x <= line && x + w >= line, `${width} ${scale} ${from}: ${left}`)
+      last = x + w
+    })
+    if (boxes.every((b) => b.line > b.w && b.line < width - b.w)) assert.ok(left.every((x) => x !== null), `${width} ${scale} ${from}: one is missing`)
   }
 })

@@ -233,7 +233,7 @@ export function House() {
       if (odds.current && (w.xray || time < wipe)) placeOdds(odds.current, view, size, edge, taken)
 
       // React only hears of changes, not of frames. Before his first step nothing is lit: that is the approved picture.
-      setNear(w.mode === 'use' || w.lane === 'stairs' || w.walked === 0 ? null : nearest(w))
+      setNear(w.mode === 'use' || w.walked === 0 ? null : nearest(w))
       setLine(w.say)
       setGuest((g) => (g && w.guest && g.label === w.guest.label ? g : w.guest))
       if (!w.guest) setPointed((q) => (q === SPARKLE ? null : q))
@@ -333,7 +333,7 @@ export function House() {
           {!size.map && <Odds odds={chance} boxes={odds} />}
         </div>
         <div className="house-things" ref={things} tabIndex={-1}>
-          {!size.map && all({ guest }).map(({ id, label: name, heard, box, room, lane }) => {
+          {!size.map && all({ guest }).map(({ id, label: name, heard, box, room }) => {
             return (
               <button
                 key={id} type="button" className="house-thing" style={target(box, size.scale)} data-thing={id}
@@ -344,7 +344,7 @@ export function House() {
                 onPointerUp={(e) => e.pointerType !== 'mouse' && setPointed(null)}
                 onPointerCancel={() => setPointed(null)}
                 onPointerLeave={() => setPointed((p) => (p === id ? null : p))}
-                onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) { const [x, , w] = thing(world.current, id)?.box ?? box; look.current = { x: x + w / 2, row: top(lane) + FLOOR }; setPointed(id) } }}
+                onFocus={(e) => { if (e.currentTarget.matches(':focus-visible')) { const [x, , w] = thing(world.current, id)?.box ?? box; look.current = { x: x + w / 2, row: top(place(room).lane) + FLOOR }; setPointed(id) } }}
                 onBlur={() => setPointed((p) => (p === id ? null : p))}
                 onClick={(e) => use(id, e)}
               />

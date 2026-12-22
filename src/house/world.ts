@@ -14,14 +14,13 @@ import { THINGS } from './rooms/things.ts'
 export type Opens = ProjectId | Exclude<CaseId, ProjectId> | `case:${CaseId}` | 'projects' | 'gallery' | 'cv' | 'contact' | 'robot' | 'xray'
 
 /** One thing he can use, as its room describes it. Positions count from the room's own top left corner. */
-export interface RoomThing {
+interface Thing {
   /** Unique in the whole house. */
   id: string
   label: string
   /** Outer bounds of the art; the button and the label sit on it. */
   box: readonly [x: number, y: number, w: number, h: number]
-  /** Where he stands to use it, and which way he looks. */
-  at: number
+  /** Which way he looks when he uses it. */
   face: 1 | -1
   /** A short line, said after the action has begun; `sayAt` is the row it is said from, if not the top of the box. */
   say?: string
@@ -37,11 +36,14 @@ export interface RoomThing {
   /** The thing whose place it takes while it is there. */
   instead?: string
 }
-export interface Spot extends RoomThing { room: RoomId; lane: Lane }
+/** Where he stands to use it: on the floor at `at`, or resting on step `tread` of the stairs. */
+export type RoomThing = Thing & ({ at: number; tread?: undefined } | { tread: number; at?: undefined })
+/** `lane`: what he stands on to use it, not always the floor of its room. */
+export interface Spot extends Thing { at: number; room: RoomId; lane: Lane | 'stairs' }
 
 /** Every thing in world units, room by room in Tab order. Later ones lie over earlier ones. */
-export const SPOTS: readonly Spot[] = PLACES.flatMap((p) => THINGS[p.id].map((t): Spot => ({
-  ...t, room: p.id, lane: p.lane, at: t.at + p.x, box: [t.box[0] + p.x, t.box[1] + top(p.lane), t.box[2], t.box[3]],
+export const SPOTS: readonly Spot[] = PLACES.flatMap((p) => THINGS[p.id].map(({ at, tread, ...t }): Spot => ({
+  ...t, room: p.id, ...(tread === undefined ? { lane: p.lane, at: at + p.x } : { lane: 'stairs', at: STAIRS.start - STAIRS.tread * tread }), box: [t.box[0] + p.x, t.box[1] + top(p.lane), t.box[2], t.box[3]],
   sayAt: (t.sayAt ?? t.box[1]) + top(p.lane),
 })))
 export const spot = (id: string) => SPOTS.find((s) => s.id === id)!
@@ -58,7 +60,7 @@ export const RUN = { speed: 110, climb: 58, far: 100, held: 700, last: 14 }
 export const STRIDE = 5
 /** The same for a run frame. */
 export const STRETCH = 9
-/** How long he holds his hand out, and when within that the thing answers. */
+/** How long he holds his hand out (on the stairs he only looks at the thing), and when within that the thing answers. */
 const USE_MS = 520
 const USE_HIT = 220
 const REACH = 24
@@ -115,9 +117,9 @@ const END: Record<Lane, number> = { ground: STAIRS.foot, upper: STAIRS.top }
 const enter = (w: World, mode: World['mode']) => { w.mode = mode; w.since = w.now }
 export const moving = (w: Pick<World, 'mode'>) => w.mode === 'walk' || w.mode === 'run'
 
-/** Walk to a place on either floor, by the stairs if need be. */
-export function walkTo(w: World, x: number, lane: Lane) {
-  w.goal = { x: Math.max(WALK[lane].min, Math.min(WALK[lane].max, x)), lane, use: null }
+/** Walk to a place on either floor, by the stairs if need be, or to a step of them. */
+export function walkTo(w: World, x: number, lane: Lane | 'stairs') {
+  w.goal = { x: lane === 'stairs' ? x : Math.max(WALK[lane].min, Math.min(WALK[lane].max, x)), lane, use: null }
 }
 
 /** Walk to a thing and use it; for the stairs, take them. */
@@ -128,11 +130,15 @@ export function goUse(w: World, id: string) {
   else w.goal = { x: s.at, lane: s.lane, use: id }
 }
 
-/** Measured to the thing as well as to its standing place, so standing right in front counts. */
-const away = (w: World, s: Spot) => (w.lane !== s.lane ? Infinity : Math.min(Math.abs(w.x - s.at), Math.abs(w.x - (s.box[0] + s.box[2] / 2)) + 4))
+/** Measured to the thing as well as to its standing place, so standing right in front counts; on the stairs only his step does. */
+const away = (w: World, s: Spot) => (w.lane !== s.lane || w.lane === 'stairs' ? Infinity : Math.min(Math.abs(w.x - s.at), Math.abs(w.x - (s.box[0] + s.box[2] / 2)) + 4))
 
-/** What Enter would use from here: the thing whose standing place is nearest and within reach; between those places, the thing he is in front of. */
+/**
+ * What Enter would use from here: the thing whose standing place is nearest and within reach; between those places, the thing he is in front of.
+ * On the stairs only once he rests: the things there hang closer together than he can stop.
+ */
 export function nearest(w: World): string | null {
+  if (w.lane === 'stairs' && w.mode !== 'stand') return null
   if (w.guest?.lane === w.lane && Math.abs(w.x - w.guest.at) <= FIRST) return w.guest.id
   const all = things(w)
   for (const far of [(s: Spot) => (w.lane === s.lane ? Math.abs(w.x - s.at) : Infinity), (s: Spot) => away(w, s)]) {
@@ -294,7 +300,7 @@ const WALLFOOT = 201
 /** A lamp as its room describes it: the bulb's place in the room, and the tangent of half the angle its shade opens to. */
 export interface Lamp { x: number; y: number; open: number }
 /** Half the width of its cone on the floor. */
-export const cone = (lamp: Lamp) => (WALLFOOT - lamp.y) * lamp.open
+const cone = (lamp: Lamp) => (WALLFOOT - lamp.y) * lamp.open
 /** The light level on his edge that faces the bulb, `away` units beside it: 2 in the cone, 1 at its rim, 0 outside. */
 export function lightOn(lamp: Lamp, away: number): 0 | 1 | 2 {
   const reach = cone(lamp), d = Math.abs(away)

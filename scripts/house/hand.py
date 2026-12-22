@@ -114,7 +114,7 @@ def compose(q, lamps=(), shade=None, dark=None, tops=(), bodies=(), moon=None, g
             for a, b in ((0, 24), (27, 51)): p |= (z >= y0) & (z <= y1) & (X >= moon[0] + a - z * .55) & (X <= moon[0] + b - z * .55)
         for c, n, d in MOON: m = p & (pl == FLOOR) & (base == rgb(MAT[c])).all(-1) & (lev <= 0); o[m] = rgb(d if day else n); hot = hot | m
     room = o
-    if dark_room: q.dim = True; o = np.where(hot[..., None], o, o * DIM).astype(int)
+    if dark_room: q.dim = True; hot = hot.copy(); hot[263:] = True; o = np.where(hot[..., None], o, o * DIM).astype(int)    # below the floor's edge is outdoors: no lamp of the house reaches it
     if glow:
         r = np.where(pl == FLOOR, np.hypot(X - glow[0], (Y - 213) * 1.9), np.hypot((X - glow[0]) * 1.15, Y - glow[1])); k = np.where(pl != FIX, steps(r, (13, 23)), 0)[..., None]
         o = np.minimum(255, o + np.where(k == 2, 1.7, k) * np.array([0, 9, 21]) * (.6 + room / 170.)).astype(int)

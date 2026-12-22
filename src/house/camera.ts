@@ -12,14 +12,14 @@ const MAP = 0.75
 
 /**
  * CSS px per unit (`scale`), canvas px per unit (`k`) and how much of the world that shows. Near by, a unit is a whole number
- * of device pixels. So is the whole house where that fills the screen well; elsewhere it is drawn at the next whole number
+ * of device pixels. So is the whole house where that fills the screen to 85 %; elsewhere it is drawn at the next whole number
  * up and the browser shrinks it smoothly.
  */
 export function fit(width: number, height: number, dpr: number, whole: boolean) {
   let px = Math.max(1, Math.floor(Math.min((width * dpr) / MIN_W, (height * dpr) / MIN_H))), k = 1
   if (whole) {
     const fits = Math.min((width * dpr) / (ALL.right - ALL.left), (height * dpr) / (ALL.bottom - ALL.top)), n = Math.floor(fits)
-    if (n >= 1 && (dpr === 1 || n / fits >= 0.85)) px = n
+    if (n / fits >= 0.85) px = n
     else { px = fits; k = n + 1 }
   }
   const scale = px / dpr
@@ -34,14 +34,14 @@ export function aimX(x: number, { w, whole }: Size, still: boolean) {
     const base = Math.round((ALL.left + ALL.right - w) / 2)
     return Math.min(base, still ? (x - 40 < base ? 0 : base) : Math.max(0, x - 40))
   }
-  const span = WORLD.to - WORLD.from
+  // Out there on the right is nothing to see: the view ends with the outer edge of the last post.
+  const span = WALLS.right - WORLD.from
   if (span <= w) return Math.round((span - w) / 2)
   if (still) {
     // Reduced motion, as he walks: fixed views side by side, and a cut from one to the next.
-    // They overlap, so a tap near the edge of one always leads on to the next.
-    const pages = Math.ceil((span - w) / (w - 56)) + 1
-    const page = Math.min(pages - 1, Math.max(0, Math.floor((x / span) * pages)))
-    return Math.round((page * (span - w)) / (pages - 1 || 1))
+    // They overlap: a tap near the edge of one always leads on to the next, and what he stands at is in view with him.
+    const step = (span - w) / Math.ceil((span - w) / (w - Math.min(96, w / 2)))
+    return Math.round(Math.max(0, Math.min(span - w, Math.round((x - w / 2) / step) * step)))
   }
   return Math.max(0, Math.min(span - w, x - w / 2))
 }

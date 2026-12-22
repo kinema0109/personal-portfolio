@@ -1,18 +1,21 @@
 /**
  * Walks through the whole house (house.html) by keyboard and by tap at 1440, 768 and 390 px, with and without reduced
- * motion: into every room and back, up and down the stairs, a change of mind in the middle of them, every thing used and what
- * it opens closed again. Then the robot's requests, every page a dialog can show, the X-ray, the Tab order, the view of the
+ * motion: into every room and back, up and down the stairs, a change of mind in the middle of them, every thing used, also from
+ * the steps of the stairs, and what it opens closed again. Then the robot's requests, every page a dialog can show, the X-ray, the Tab order, the view of the
  * whole house at six sizes, whole rounds of the small game, and the frame rate with a slowed CPU.
- * The walks run with the page's clock three times as fast (50 ms a frame, the longest step the page allows itself); one
- * walk and the frame rate run at the real pace.
+ * The walks do not wait for the screen: the page takes five steps of 50 ms (the longest it allows itself) in every frame, and goes at the real
+ * pace while a finger is down; where an arrow is to be let go it stands until the key is up. They paint nothing, for they never look at a pixel: the pictures
+ * are same-picture.mjs's. One walk and the frame rate run as the visitor sees them.
  * Needs: npm install --no-save --package-lock=false playwright
  * Run:   node scripts/verify-house.mjs [URL] [WORDS]   (default: the dev server's /house.html; a file:// URL works;
  *        WORDS runs only the parts whose name holds them; `frames` is the frame rate alone, `walks` everything else)
  */
-import { availableParallelism } from 'node:os'
 import { chromium } from 'playwright'
+import { en } from '../src/content/i18n/en.ts'
 import { ALL } from '../src/house/camera.ts'
+import { site } from '../src/content/site.ts'
 import { FLOOR, place, PLACES, STAIRS, STOREY, top, WALK } from '../src/house/layout.ts'
+import { pageOf } from '../src/house/pages.ts'
 import { REQUESTS } from '../src/house/robot.ts'
 import { SPOTS } from '../src/house/world.ts'
 
@@ -22,17 +25,41 @@ const middle = (id) => { const p = PLACES.find((q) => q.id === id); return { x: 
 const browser = await chromium.launch({ channel: 'msedge', headless: true })
 const check = (ok, message) => { if (!ok) throw Error(message) }
 
+const opening = []
 /** `seed`: with the small game, and with these draws. Else its picture does not load, and the house has to be whole without it. */
 async function open([width, height, deviceScaleFactor, touch], extra = {}, fast = true, seed = null) {
+  const from = performance.now()
   const context = await browser.newContext({ viewport: { width, height }, deviceScaleFactor, hasTouch: touch, isMobile: touch, locale: 'en-US', ...extra })
   const page = await context.newPage()
   page.setDefaultTimeout(12000)
   page.errors = []
   page.on('pageerror', (e) => page.errors.push(e.message))
   if (fast) await page.addInitScript(() => {
-    const now = performance.now.bind(performance), raf = window.requestAnimationFrame.bind(window)
-    performance.now = () => now() * 3
-    window.requestAnimationFrame = (f) => raf((t) => f(t * 3))
+    const raf = window.requestAnimationFrame.bind(window)
+    let now = 1, queue = new Map(), id = 0, down = false
+    window.__raf = raf
+    performance.now = () => now
+    window.requestAnimationFrame = (f) => { queue.set(++id, f); return id }
+    window.cancelAnimationFrame = (i) => queue.delete(i)
+    for (const [type, is] of [['pointerdown', true], ['pointerup', false], ['pointercancel', false]]) addEventListener(type, () => { down = is }, true)
+    // `__mark`: where he walks to with the arrow held, and whether that is to the right. The key counts for one step at least.
+    const there = () => { const m = window.__mark, { x } = window.__house?.world ?? {}; return m?.steps > 0 && (m.right ? x >= m.to : x <= m.to) }
+    window.__there = there
+    addEventListener('keydown', () => { if (window.__mark) window.__mark.steps ??= 0 }, true)
+    addEventListener('keyup', () => { window.__mark = null }, true)
+    const turn = () => {
+      raf(turn)
+      for (let n = 0; n < 5 && !there(); n++) {
+        const slow = down || window.__slow, run = queue
+        now += slow ? 16 : 50; queue = new Map()
+        for (const f of run.values()) f(now)
+        if (window.__mark?.steps >= 0) window.__mark.steps++
+        if (slow) break
+      }
+    }
+    raf(turn)
+    for (const paint of ['drawImage', 'fillRect']) { const real = CanvasRenderingContext2D.prototype[paint]; CanvasRenderingContext2D.prototype[paint] = function (...a) { if (!window.__house) real.apply(this, a) } }
+    addEventListener('DOMContentLoaded', () => { document.head.append(Object.assign(document.createElement('style'), { textContent: 'canvas { visibility: hidden }' })) })
   })
   if (seed === null) await page.addInitScript(() => {
     const { decode } = HTMLImageElement.prototype
@@ -41,6 +68,7 @@ async function open([width, height, deviceScaleFactor, touch], extra = {}, fast 
   await page.goto(seed === null ? url : `${url}?seed=${seed}`)
   await page.waitForFunction((g) => window.__house?.cam() != null && (!g || window.__house.game() != null), seed !== null)
   await watchWalk(page)
+  opening.push(performance.now() - from)
   return page
 }
 /** Every frame: he is on a floor or on the stairs, inside the house, on screen, and never jumps. */
@@ -65,6 +93,7 @@ const state = (page) => page.evaluate(() => { const { world: w } = window.__hous
 const ids = SPOTS.map((s) => s.id)
 const until = (page, fn, arg, timeout = 25000) => page.waitForFunction(fn, arg, { timeout, polling: 'raf' })
 
+const TITLES = { projects: en.choices.archive, cv: site.name, contact: en.ui.topbar.contactTitle }
 /** What the thing has opened is there and has the focus; closes it again. Afterwards the focus is on the thing. */
 async function opened(page, name, s, close) {
   if (!s.opens) return
@@ -73,8 +102,14 @@ async function opened(page, name, s, close) {
   await until(page, (b) => document.querySelector(b)?.contains(document.activeElement), box)
   if (s.opens === 'robot') check(await page.evaluate(() => document.activeElement.dataset.ask === '0'), `${name}: the focus is not on the first request`)
   else {
-    const said = await page.locator('dialog .paper-title').first().innerText()
-    check(s.label.endsWith(`: ${said}`) || s.opens === 'projects', `${name}: ${s.label} opened ${said}`)
+    const { kind, picture } = pageOf(s)
+    if (kind === 'gallery') {
+      const src = await page.locator('dialog .album-art img').first().getAttribute('src')
+      check(!picture || src.endsWith(picture), `${name}: ${s.label} opened ${src}`)
+    } else {
+      const said = await page.locator('dialog .paper-title').first().innerText()
+      check(kind === 'case' || kind === 'project' ? s.label.endsWith(said) : said === TITLES[kind], `${name}: ${s.label} opened ${said}`)
+    }
     const x = await page.evaluate(() => window.__house.world.x)
     await page.keyboard.down('ArrowLeft'); await page.waitForTimeout(120); await page.keyboard.up('ArrowLeft')
     check(x === (await page.evaluate(() => window.__house.world.x)), `${name}: he walks behind the dialog`)
@@ -101,15 +136,36 @@ async function finish(page, name, looksAway = false) {
   console.log('ok', name, Object.keys(m.lanes).join('+'))
 }
 
-/** Holds an arrow until he is at `x`, a unit or two past it; where the key was let go late, back again, as a player would. */
+/** Holds an arrow until he has come to `to`. */
+async function press(page, to, right) {
+  await page.evaluate((m) => { window.__mark = m }, { to, right })
+  await page.keyboard.down(right ? 'ArrowRight' : 'ArrowLeft')
+  await page.waitForFunction(([x, r]) => (window.__there ? window.__there() : r ? window.__house.world.x >= x : window.__house.world.x <= x), [to, right], { timeout: 40000, polling: 15 })
+  await page.keyboard.up(right ? 'ArrowRight' : 'ArrowLeft')
+}
+/** By the arrows to `x`, a unit or two past it; where the key was let go late, back again, as a player would. */
 async function hold(page, x, tries = 4) {
   const s = await state(page)
   if (Math.abs(s.x - x) < 3) return
-  const key = s.x < x ? 'ArrowRight' : 'ArrowLeft'
-  await page.keyboard.down(key)
-  await until(page, ([to, right]) => (right ? window.__house.world.x >= to - 1 : window.__house.world.x <= to + 1), [x, s.x < x])
-  await page.keyboard.up(key)
+  await press(page, s.x < x ? x - 1 : x + 1, s.x < x)
   if (tries > 1) await hold(page, x, tries - 1)
+}
+/** By the arrows to a step of the stairs, from the nearer end if he is not on them: held until just before it, then he finishes the step himself. */
+async function toStep(page, x) {
+  if ((await state(page)).lane !== 'stairs') {
+    const { lane } = await state(page), end = lane === 'ground' ? STAIRS.foot : STAIRS.top
+    await hold(page, end)
+    await page.keyboard.press(lane === 'ground' ? 'ArrowUp' : 'ArrowDown')
+    await until(page, () => window.__house.world.lane === 'stairs')
+  }
+  for (let n = 0; n < 12; n++) {
+    await until(page, () => window.__house.world.mode === 'stand' || window.__house.world.goal?.lane !== 'stairs')
+    const s = await state(page)
+    if (s.mode === 'stand' && Math.abs(s.x - x) < 0.01) return
+    await press(page, s.x > x ? x + 5 : x - 5, s.x < x)
+    await until(page, () => window.__house.world.mode === 'stand')
+  }
+  check(false, `he cannot stop on the step at ${x}`)
 }
 const arrived = (page, lane) => until(page, (l) => window.__house.world.lane === l && !window.__house.world.goal, lane)
 async function stairsByKeys(page, to) {
@@ -118,14 +174,17 @@ async function stairsByKeys(page, to) {
   await arrived(page, to)
 }
 async function goByKeys(page, { x, lane }) {
-  if ((await state(page)).lane !== lane) await stairsByKeys(page, lane)
+  if (lane === 'stairs') return toStep(page, x)
+  const s = await state(page)
+  if (s.lane === 'stairs') { await page.keyboard.press(lane === 'upper' ? 'ArrowUp' : 'ArrowDown'); await arrived(page, lane) }
+  else if (s.lane !== lane) await stairsByKeys(page, lane)
   await hold(page, x)
 }
 
 /** Every room in turn, a change of mind on the stairs, and every thing used with Enter. */
 async function byKeys(size, extra, name, part, fast = true) {
   const page = await open(size, extra, fast)
-  if (part !== 'things') {
+  if (WAY[part]) {
     for (const id of WAY[part]) await goByKeys(page, middle(id))
     if (part === 'far') return finish(page, `keys ${name} ${part}`)
     await hold(page, STAIRS.foot)
@@ -135,16 +194,18 @@ async function byKeys(size, extra, name, part, fast = true) {
     await arrived(page, 'ground')
     check((await state(page)).x === STAIRS.foot, `${name}: did not come back down`)
   } else {
-    for (const s of SPOTS.filter((q) => !q.go)) {
+    for (const s of SPOTS.filter((q) => !q.go && THINGS[part].includes(q.room))) {
       await goByKeys(page, { x: s.at, lane: s.lane })
-      check((await page.evaluate(() => document.querySelector('.house').dataset.near)) === s.id, `${name}: ${s.id} is not in reach`)
+      await until(page, (id) => document.querySelector('.house').dataset.near === id, s.id, 2000).catch(() => { throw Error(`${name}: ${s.id} is not in reach`) })
       const before = (await state(page)).used[s.id]
-      await page.keyboard.press(s.id === 'lamp' ? 'Space' : 'Enter')
+      await page.keyboard.press(s.id.endsWith('lamp') ? 'Space' : 'Enter')
       await used(page, s.id, before)
       await opened(page, `${name} keys`, s, () => page.keyboard.press('Escape'))
     }
-    await hold(page, STAIRS.foot); await page.keyboard.press('Enter'); await arrived(page, 'upper')
-    await page.keyboard.press('Enter'); await arrived(page, 'ground')
+    if (part === 'hall') {
+      await goByKeys(page, { x: STAIRS.foot, lane: 'ground' }); await page.keyboard.press('Enter'); await arrived(page, 'upper')
+      await page.keyboard.press('Enter'); await arrived(page, 'ground')
+    }
   }
   await finish(page, `keys ${name} ${part}`)
 }
@@ -182,28 +243,43 @@ async function byTap(size, extra, name, part) {
   const press = async (id) => {
     const s = SPOTS.find((q) => q.id === id)
     let hit = await find(id)
-    if (!hit) { await floorTo(s.at); hit = await find(id) }
+    // What hangs along the stairs is looked for from the floor below it.
+    if (!hit && (await state(page)).lane !== 'stairs') { await floorTo(s.lane === 'stairs' ? s.box[0] + s.box[2] / 2 : s.at); hit = await find(id) }
     check(hit, `${name}: ${id} cannot be brought on screen`)
     check(hit.small >= 43.9, `${name}: ${id} target is ${hit.small}px`)
     await tap(hit.x, hit.y)
   }
-  if (part !== 'things') {
+  /** To a floor by the stairs' own buttons; down from the middle of them by a tap on the floor below, if that is what he sees. */
+  const toLane = async (lane) => {
+    const from = (await state(page)).lane, id = lane === 'upper' ? 'upstairs' : 'downstairs'
+    if (from === lane || (lane === 'stairs' && from === 'ground')) return
+    if (from === 'stairs') {
+      const hit = await find(id)
+      const at = hit ?? await page.evaluate((row) => { const h = window.__house, c = h.cam(); return { x: innerWidth / 2, y: Math.min(innerHeight - 8, (row - c.y) * h.scale) } }, top('ground') + FLOOR + 9)
+      await tap(at.x, at.y)
+    } else await press(id)
+    await arrived(page, lane === 'stairs' ? 'ground' : lane)
+  }
+  if (WAY[part]) {
     for (const id of WAY[part]) {
       const to = middle(id)
-      if ((await state(page)).lane !== to.lane) { await press(to.lane === 'upper' ? 'upstairs' : 'downstairs'); await arrived(page, to.lane) }
+      await toLane(to.lane)
       await floorTo(to.x)
     }
     if (part === 'far') return finish(page, `tap ${name} ${part}`)
     // Up by the button, then on the stairs a tap on the ground floor: he turns round. Only where that floor is still on
     // screen, so the spot is found in the frame he passes the lower third: he runs, and the picture changes floors soon.
     await press('upstairs')
+    await until(page, () => window.__house.world.lane === 'stairs')
+    await page.evaluate(() => { window.__slow = true })
     const p = await (await until(page, ([from, row]) => {
-      const h = window.__house, c = h.cam(), y = (row - c.y) * h.scale
+      const h = window.__house, c = h.cam()
       if (h.world.lane !== 'stairs' || h.row() >= from) return null
-      for (let x = 20; x < innerWidth - 20; x += 10) if (document.elementFromPoint(x, y)?.closest('.house') && !document.elementFromPoint(x, y).closest('button, a')) return { x, y }
+      for (let r = row; r < row + 140; r += 10) for (let x = 20; x < innerWidth - 20; x += 10) { const y = (r - c.y) * h.scale, el = document.elementFromPoint(x, y); if (el?.closest('.house') && !el.closest('button, a')) return { x, y } }
       return null
     }, [top('ground') + 180, top('ground') + 150])).jsonValue()
     await tap(p.x, p.y)
+    await page.evaluate(() => { window.__slow = false })
     await arrived(page, 'ground')
     // From one floor straight to a place on the other, where both can be seen.
     await page.locator('[data-switch=whole]').click()
@@ -221,14 +297,14 @@ async function byTap(size, extra, name, part) {
     await tap(q.x, q.y)
     await arrived(page, 'upper')
     if (map) check(!(await page.evaluate(() => window.__house.whole)), `${name}: the near view did not come back`)
-  } else for (const id of ids) {
-    const s = SPOTS.find((q) => q.id === id)
-    if ((await state(page)).lane !== s.lane) { await press(s.lane === 'upper' ? 'upstairs' : 'downstairs'); await arrived(page, s.lane) }
+  } else for (const s of SPOTS.filter((q) => THINGS[part].includes(q.room))) {
+    const { id } = s
+    if (s.lane !== (await state(page)).lane) await toLane(s.lane)
     const before = (await state(page)).used[id]
     await press(id)
     if (s.go) await arrived(page, s.go)
     else await used(page, id, before)
-    await opened(page, `${name} tap`, s, (box) => page.locator(`${box} .house-close`).click())
+    await opened(page, `${name} tap`, s, (box) => page.locator(`${box} :is(.house-close, .album-close)`).click())
   }
   await finish(page, `tap ${name} ${part}`)
 }
@@ -236,15 +312,18 @@ async function byTap(size, extra, name, part) {
 /** Tab goes room by room, shows each thing on screen, and Enter sends him there, by the stairs if need be. */
 async function byTab(size, extra, name) {
   const page = await open(size, extra)
+  // One from below and one from above on the stairs, one on each floor: Enter sends him there from wherever he is.
+  const enter = ['hall-cbpo', 'now', 'start-2024', ids.at(-1)]
   for (const id of ids) {
     await page.keyboard.press('Tab')
     check((await page.evaluate(() => document.activeElement?.dataset?.thing)) === id, `${name}: Tab missed ${id}`)
-    await page.waitForTimeout(700)
-    const box = await page.locator(`[data-thing=${id}]`).boundingBox()
-    check(box.x >= -1 && box.x + box.width <= size[0] + 1 && box.y >= -1 && box.y + box.height <= size[1] + 1, `${name}: ${id} has focus off screen`)
+    await until(page, (i) => { const r = document.querySelector(`[data-thing=${i}]`).getBoundingClientRect(); return r.left >= -1 && r.right <= innerWidth + 1 && r.top >= -1 && r.bottom <= innerHeight + 1 }, id, 3000).catch(() => { throw Error(`${name}: ${id} has focus off screen`) })
+    if (!enter.includes(id)) continue
+    const s = SPOTS.find((q) => q.id === id)
+    await page.keyboard.press('Enter')
+    await used(page, id)
+    await opened(page, name, s, () => page.keyboard.press('Escape'))
   }
-  await page.keyboard.press('Enter')
-  await arrived(page, 'ground')
   await finish(page, name, true)
 }
 
@@ -259,7 +338,7 @@ async function wholeHouse(size, extra, name) {
   const v = await see(), px = v.s * v.dpr, whole = Math.abs(px - Math.round(px)) < 1e-6
   check(v.x <= ALL.left && v.x + v.w / v.s >= ALL.right - 1 && v.y <= ALL.top && v.y + v.h / v.s >= ALL.bottom - 1, `${name}: not the whole house, ${JSON.stringify(v)}`)
   const fits = Math.min((v.w * v.dpr) / (ALL.right - ALL.left), (v.h * v.dpr) / (ALL.bottom - ALL.top)), n = Math.floor(fits)
-  check(n >= 1 && (v.dpr === 1 || n / fits >= 0.85) ? whole && Math.round(px) === n && v.k === 1 && !v.smooth : Math.abs(px - fits) < 1e-6 && v.k === n + 1 && v.smooth, `${name}: ${px} device pixels per unit, ${JSON.stringify(v)}`)
+  check(n / fits >= 0.85 ? whole && Math.round(px) === n && v.k === 1 && !v.smooth : Math.abs(px - fits) < 1e-6 && v.k === n + 1 && v.smooth, `${name}: ${px} device pixels per unit, ${JSON.stringify(v)}`)
   check(v.on === 'true', `${name}: the button does not say so`)
   check(v.map === v.s < 0.75 && (await page.locator('.house-thing').count()) === (v.map ? 0 : ids.length) && (!v.map || (await page.locator('.house-numbers').count()) === 0), `${name}: wrong for ${v.map ? 'a map' : 'no map'}`)
   // Out to the garden's far end: he stays on screen, the scale stays as it is.
@@ -315,7 +394,7 @@ async function pages(size, extra, name) {
   const flat = async (what) => check(await page.evaluate(async () => { const d = document.querySelector('dialog'); await new Promise((done) => setTimeout(done, 350)); return d.scrollWidth <= d.clientWidth && d.getBoundingClientRect().right <= innerWidth }), `${name}: ${what} scrolls sideways`)
   // The thing's own button, as a screen reader presses it.
   const press = (id) => page.evaluate((i) => document.querySelector(`[data-thing=${i}]`).click(), id)
-  for (const s of SPOTS.filter((q) => q.opens?.startsWith('cbpo'))) {
+  for (const s of SPOTS.filter((q) => pageOf(q)?.kind === 'case')) {
     await press(s.id)
     await page.waitForSelector('dialog[open]')
     const count = page.locator('.house-turn span'), steps = Number((await count.innerText()).split('/')[1]), lines = new Set()
@@ -393,7 +472,8 @@ const game = (page) => page.evaluate(() => { const g = window.__house.game(), { 
 const phase = (page, ...names) => until(page, (n) => n.includes(window.__house.game().phase), names, 40000)
 /** Every frame: no box of the odds over another box or off the screen, and her button where she is, large enough for a finger. */
 const watchGame = (page) => page.evaluate(() => {
-  // React writes a label one frame after the picture: only what lasts for three frames is wrong.
+  // React writes a label one frame after the picture: only what lasts for three frames of the screen is wrong.
+  const frame = window.__raf ?? requestAnimationFrame
   const m = window.__play = { bad: null, boxes: 0 }
   let now = null, lasts = 0
   const rect = (e) => { const r = e.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, text: e.innerText } }
@@ -415,9 +495,9 @@ const watchGame = (page) => page.evaluate(() => {
     }
     lasts = now ? lasts + 1 : 0
     if (lasts >= 3) m.bad ??= now
-    requestAnimationFrame(look)
+    frame(look)
   }
-  requestAnimationFrame(look)
+  frame(look)
 })
 /** Where a finger can press the button, or null. */
 const free = (page, id) => page.evaluate((i) => {
@@ -546,7 +626,8 @@ async function herButton(size, extra, name) {
 }
 /** Without the lamp everything of the game in that room is a step darker, and only there. */
 async function dark(size, extra, name) {
-  const page = await open(size, extra, true, 1)
+  // At the real pace: on the fast clock nothing is painted.
+  const page = await open(size, extra, false, 1)
   await page.keyboard.down('ArrowRight'); await until(page, () => window.__house.game().phase !== 'before'); await page.keyboard.up('ArrowRight')
   await phase(page, 'hidden')
   await page.evaluate(() => { const g = window.__house.game(); g.place = 'parcel' })
@@ -563,11 +644,13 @@ async function dark(size, extra, name) {
 
 /** Between them: every room by keys and by tap, both ways through the hall and over the stairs. */
 const WAY = { far: ['study', 'garden', 'gallery'], near: ['library', 'landing', 'workshop'] }
+/** Every thing, a few rooms at a time. */
+const THINGS = { garden: ['garden'], study: ['study'], hall: ['hall'], workshop: ['workshop'], upstairs: ['gallery', 'landing'], library: ['library'] }
 const calm = { reducedMotion: 'reduce' }
 const ONLY = process.argv[3] ?? ''
 const jobs = [
   ['keys 1440 real pace near', () => byKeys(SIZES[0], {}, '1440 real pace', 'near', false)],
-  ...SIZES.flatMap((s) => [{}, calm].flatMap((e) => ['far', 'near', 'things'].flatMap((part) => [['keys', byKeys], ['tap', byTap]].map(([how, go]) => { const n = `${s[0]}${e === calm ? ' reduced motion' : ''}`; return [`${how} ${n} ${part}`, () => go(s, e, n, part)] })))),
+  ...SIZES.flatMap((s) => [{}, calm].flatMap((e) => [...Object.keys(WAY), ...Object.keys(THINGS)].flatMap((part) => [['keys', byKeys], ['tap', byTap]].map(([how, go]) => { const n = `${s[0]}${e === calm ? ' reduced motion' : ''}`; return [`${how} ${n} ${part}`, () => go(s, e, n, part)] })))),
   ...[SIZES[0], [1920, 1080, 1, false], [1440, 900, 2, false], ...SIZES.slice(1), [844, 390, 3, true]].map((s) => { const n = `whole house ${s[0]}@${s[2]}`; return [n, () => wholeHouse(s, {}, n)] }),
   ...SIZES.flatMap((s) => [{}, calm].map((e) => { const n = `requests ${s[0]}${e === calm ? ' reduced motion' : ''}`; return [n, () => requests(s, e, n)] })),
   ...SIZES.flatMap((s) => [[`pages ${s[0]}`, () => pages(s, {}, `pages ${s[0]}`)], [`x-ray ${s[0]}`, () => xray(s, {}, `x-ray ${s[0]}`)]]),
@@ -576,11 +659,14 @@ const jobs = [
   ...[SIZES[0], SIZES[2]].flatMap((s) => [[`game button ${s[0]}`, () => herButton(s, {}, `game button ${s[0]}`)], [`game dark ${s[0]}`, () => dark(s, {}, `game dark ${s[0]}`)]]),
   ['tab order 1440', () => byTab(SIZES[0], {}, 'tab order 1440')], ['tab order 390 reduced motion', () => byTab(SIZES[2], calm, 'tab order 390 reduced motion')],
 ].filter(([name]) => ONLY === '' || ONLY === 'walks' || name.includes(ONLY))
-const failed = []
-// Two for three cores, sixteen at most: enough to be quick, few enough that every page keeps its frame rate.
-await Promise.all(Array.from({ length: Math.max(4, Math.min(16, Math.floor(availableParallelism() / 1.5))) }, async () => {
-  for (let job; (job = jobs.shift());) await job[1]().catch((e) => { failed.push(e); console.error('FAIL', job[0], e.message.split('\n')[0], e.stack.match(/verify-house.mjs:\d+/g)?.join(' < ')) })
+const failed = [], took = []
+const timed = async ([name, run]) => { const from = performance.now(); try { await run() } finally { took.push([Math.round((performance.now() - from) / 1000), name]) } }
+// Two browser contexts at once and no more: other work shares this machine.
+await Promise.all([1, 2].map(async () => {
+  for (let job; (job = jobs.shift());) await timed(job).catch((e) => { failed.push(e); console.error('FAIL', job[0], e.message.split('\n')[0], e.stack.match(/verify-house.mjs:\d+/g)?.join(' < ')) })
 }))
+
+if (took.length) console.log(`(opening ${Math.round(opening.reduce((a, b) => a + b) / opening.length)} ms) `+`${took.length} parts in ${Math.round(performance.now() / 1000)} s, the longest: ${took.sort((a, b) => b[0] - a[0]).slice(0, 6).map(([s, n]) => `${n} ${s} s`).join(', ')}`)
 
 // Alone, so the walks above do not share the CPU it slows down. `least`: frames a second; without it 95 % of the frames must keep 60 a second.
 const probeAt = SPOTS.find((s) => s.id === 'probe').at

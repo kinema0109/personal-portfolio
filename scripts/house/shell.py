@@ -7,7 +7,7 @@ from types import SimpleNamespace
 import numpy as np
 from PIL import Image
 from export import HOUSE, NIGHT, PLAN, ROOMS, export, save
-from hand import FIX, MAT, RAMP, XBLUE, XLEAD, XSTEPS, Pic, compose, doorway, frame, mask, posts, rgb
+from hand import DIM, FIX, MAT, RAMP, XBLUE, XLEAD, XSTEPS, Pic, compose, doorway, frame, mask, posts, rgb
 
 STOREY, FLOOR, HEIGHT, S, END = PLAN['STOREY'], PLAN['FLOOR'], PLAN['HEIGHT'], PLAN['STAIRS'], PLAN['WORLD']['to']
 LEFT, RIGHT, HALL, LAWN = PLAN['WALLS']['left'], PLAN['WALLS']['right'], ROOMS['hall'], 206         # LAWN: the row of the ground floor where grass meets sky
@@ -67,7 +67,10 @@ def stairs():
     for x in range(HOLE[0] + 28, HOLE[1] - 6, 12): front.r(x, FLOOR - 30, x + 1, FLOOR - 1, 'woodM')
     for x in range(HOLE[0], HOLE[1]): rail(front, x, FLOOR - 32)
     newel(front, HOLE[1] - 5, FLOOR - 36, FLOOR - 1)                                         # at the other end both rails run into the house's post
-    back.save('stairs.png'); front.save('stairs-front.png')
+    # Both pictures twice, one below the other. The second holds only what belongs to the landing, for when its lamp is off: the rim of the well, and the rails above its floor.
+    rim = np.zeros(back.a.shape[:2], bool); rim[FLOOR:FLOOR + 9, a - HALL['x']:b + 2 - HALL['x']] = True; rim[FLOOR:STOREY, b + 1 - HALL['x']] = True
+    for p, own, name in ((back, rim, 'stairs.png'), (front, np.arange(STOREY * 2)[:, None] < FLOOR, 'stairs-front.png')):
+        dark = p.a.copy(); dark[..., :3] = (p.a[..., :3] * DIM).astype(np.uint8); p.a = np.vstack([p.a, dark * own[..., None]]).astype(np.uint8); p.save(name)
 
 # ---- roof, night, lawn
 SKY, ROOF = 420, 100                                                                         # rows of the two pictures above the house, as in draw.ts

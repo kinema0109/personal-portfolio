@@ -76,7 +76,7 @@ test('a guest comes before the ordinary thing within 14 units, farther off the n
   w.guest = guest(seer.at - 20)
   w.x = seer.at - 7; assert.equal(nearest(w), 'guest')
   w.x = seer.at - 5; assert.equal(nearest(w), 'seer')
-  w.lane = 'upper'; assert.equal(nearest(w), null)
+  w.lane = 'upper'; assert.notEqual(nearest(w), 'guest')
 })
 
 test('a guest can take the place of a thing', () => {

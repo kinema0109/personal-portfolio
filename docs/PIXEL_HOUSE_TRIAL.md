@@ -5,19 +5,26 @@ of their source files only `GalleryPanel` is touched (an optional `start` pictur
 
 **State.** The look was approved on 2026-12-22 with one picture of the workshop and one of its X-ray, `tests/fixtures/house-workshop.png` and
 `house-workshop-xray.png`; the running house shows exactly those pictures, alive. In both, the signs of the cabinet were redrawn afterwards (five boxes of 7 x 6 at
-415,161 / 415,178 / 441,178 / 415,195 / 441,195). The workshop is finished: its machines open real work, the robot answers. Garden, study, hall, landing, gallery and library are empty shells in the same hand.
+415,161 / 415,178 / 441,178 / 415,195 / 441,195). All seven rooms are furnished and in use: what has a button answers visibly, and opens the site's own page where it stands for one. The other
+six have their pictures in `tests/fixtures/house-<room>.png`, and the page shows those too.
 
 ## Run and check
 
 - Dev: `npm run dev`, then `/house.html`. `npm run build` also builds it (`vite.house.config.ts`, files in `dist/house/`).
-- One file to double click: `npm run build`, then `py scripts/house/single_file.py OUT.html`.
+- One file to double click: `npm run build`, then `py scripts/house/single_file.py OUT.html`. The album's pictures and the CV are copied into `gallery/` and `cv/` beside
+  it; move them together.
 - `py scripts/house/workshop.py`: the workshop's script still draws the approved picture (0 pixels differ).
-- `node scripts/house/same-picture.mjs [URL]`: so does the running page, with reduced motion, and the same for the X-ray.
+- `node scripts/house/same-picture.mjs [URL]`: so does the running page, with reduced motion, for all seven rooms and the workshop's X-ray. What a fixture leaves
+  transparent is not compared: the garden's sky, stairs and rails, the study's doorway, the eaves over the upper rooms (rows 0-5), one 4-pixel packet on the study's lead, and
+  on the landing Thọ himself, whose lit edge follows the page's rule and not the picture's.
 - `node --test tests/house.test.ts`: every room to every other by tap and by keys, a change of mind anywhere on the stairs, ends of the floors,
-  the whole house on six screens. `node --test tests/robot.test.ts`: the six functions, unknown names, everything a thing can open.
+  things used from the stairs, the whole house on six screens. `node --test tests/robot.test.ts`: the six functions, unknown names, everything a thing can open.
+  `node --test tests/looks.test.ts`: every thing answers and gets a rim, every sprite named exists, whole pixels, and nothing moves with reduced motion.
 - `node scripts/house/foot-drift.mjs`: from the drawn pixels, how far the planted shoe drifts on the floor (limit 1) and is off its tread (limit 2).
-- `node scripts/verify-house.mjs [URL] [WORDS]`: the real page by keys and by tap at 1440, 768 and 390 px, with and without reduced motion, everything
-  that opens, the robot's requests, the X-ray, then the frame rate with a CPU slowed 6 times (measure it on the built page: `npx vite preview`). WORDS `walks` or `frames` runs one half. The page's clock runs three times as fast, except for one walk and the frame rate.
+- `node scripts/verify-house.mjs [URL] [WORDS]`: the real page by keys and by tap at 1440, 768 and 390 px, with and without reduced motion: every room and back, the
+  stairs, every thing and what it opens, the robot's requests, the X-ray; then the frame rate with a CPU slowed 6 times. WORDS runs only the parts whose name holds them:
+  `walks` is all but the frame rate, `frames` the frame rate alone, `library` one room. The walks run two at a time on a fast clock and paint nothing, about four minutes in all; one walk and the
+  frame rate run as a visitor sees them. Measure the frame rate alone and on the built page (`npx vite preview`), never on the dev server.
 
 The browser checks need `npm install --no-save --package-lock=false playwright`. The Python scripts need Pillow and numpy, and `node` for the plan.
 
@@ -35,6 +42,7 @@ No image generator is used for this house: every picture is drawn by code at one
 - **The dark rule.** A room with a switchable lamp calls `compose(..., dark_room=not on)`: every colour goes one flat step down (`dim`, to 70-76 %), except what shines
   by itself. Whatever shines is drawn while `q.hot` is set: the window's glass and its patch on the floor, screens, lights, the pylon and its glow, packets.
   `figure(..., dark_room=...)` does the same for a character, with `shine` naming the colours of its grid that stay. Thọ takes the dark version between the room's two edges.
+  Out of doors is never darkened: not the garden, and not the stone and grass below a room's floor.
 - **The X-ray.** `xray` in `hand.py`: ten blues by brightness. The page recolours every loaded picture once with the same rule. What is running keeps its colours
   and is drawn on top, through furniture and people: the leads by themselves, the rest by the room (see `running` below).
 - Everyone who stands has a contact shadow (`contact`). A character in a lamp's cone has a lighter edge towards the bulb (`figure`).
@@ -51,8 +59,10 @@ No image generator is used for this house: every picture is drawn by code at one
 | `src/house/pages.ts`, `Paper.tsx` | What a thing opens; the site's own pages in a dialog |
 | `src/house/robot.ts`, `RobotPanel.tsx` | The robot's six functions, its requests and its log; the panel |
 | `src/house/Numbers.tsx`, `build.ts` | The X-ray's numbers; commit and day of the build, put in by `vite.house.config.ts` |
-| `src/house/rooms/<id>/` | One room, see below |
-| `scripts/house/shell.py` | Every room without a module as an empty shell, the stairs, roof, night, lawn |
+| `src/house/rooms/<id>/` | One room, see below. `study/sun.ts` (the suns that fly to him) and `hall/history.ts` (the packet's way up the wall) serve two rooms each |
+| `scripts/house/<id>.py` | One module a room |
+| `scripts/house/home_parts.py`, `bits.py` | Furniture and small things that several modules draw |
+| `scripts/house/shell.py` | The stairs, roof, night, lawn; a room without a module as an empty shell |
 | `scripts/house/export.py` | A room module into the files the page loads |
 | `scripts/house/tho.py` | All frames of Thọ from the approved figure |
 | `scripts/house/figures.py` | Thọ and the Grey Seer as grids, and the Seer's poses |
@@ -75,19 +85,21 @@ and 25 wide. The whole house is 564 rows.
 | `library` | upper | 1100 | 480 | 0 |
 
 - **Stairs.** 24 risers of 11, treads of 9, rising to the left; the middle of tread `n` is at hall x `219 - 9n`, its row is `230 - 11n`. `stairs.png` (flight
-  and stair well) and `stairs-front.png` (rails) lie over the pictures of hall and landing, so those two rooms never draw them. The well is cut out of the upper
+  and stair well) and `stairs-front.png` (rails) lie over the pictures of hall and landing, so those two rooms never draw them. Each of the two files holds a second copy below the first: the landing's
+  part with its lamp off. The well is cut out of the upper
   floor from hall x 12 to 120, rows 231 to 283: the landing must put nothing there. In the hall he passes in front of the flight; on the flight and on the
   landing he is behind the rails. Let go of the arrow and he finishes his step and rests with both shoes on treads.
 - **Camera.** One storey fills 1440 x 900 at 3 device pixels a unit and 1920 x 1080 at 4. The page opens on the whole workshop where the screen can hold it, and
-  follows him once he walks. With reduced motion the camera cuts. While the robot's panel is open, robot and cabinet stay in view above it.
-- **Whole house** (button, Z): world x 260 to 1592 and both floors, always. A unit is a whole number of device pixels where that fills the screen to 85 % or the screen has one
-  device pixel per CSS pixel; elsewhere the canvas is drawn at the next whole number up and shrunk smoothly. Below 0.75 CSS px a unit it is a map: no buttons over the things,
+  follows him once he walks. It ends on the right with the outer edge of the last post (world x 1580). With reduced motion it cuts between fixed views that overlap
+  by 96 units, so what he stands at is in view with him. While the robot's panel is open, robot and cabinet stay in view above it.
+- **Whole house** (button, Z): world x 260 to 1592 and both floors, always. A unit is a whole number of device pixels where that fills the screen to 85 %;
+  elsewhere the canvas is drawn at the next whole number up and shrunk smoothly. Below 0.75 CSS px a unit it is a map: no buttons over the things,
   a tap on a room sends him there and brings the near view back.
 - **Thọ.** 12 frames in `tho.png`, 120 in `climb.png` (one per unit of floor, six groups of nine for each direction, and twelve at rest). His head is the approved one in every
-  frame, pixel for pixel; only the blink changes four pixels behind the glasses. `tho.png` holds him four times: as he is, in light levels 1 and 2, and in the dark.
+  frame, pixel for pixel; only the blink changes four pixels behind the glasses. Both files hold him four times: as he is, in light levels 1 and 2, and in the dark.
 - **Way in.** The study's outer wall is open under a lintel: a module for the study calls `doorway(q)` instead of `posts`. The porch in front of it is the garden's.
-- **Light on him.** At load `draw.ts` works out, for every lamp, frame and six units of distance, which pixels of his edge face the bulb. In the cone they take
-  level 2, in its last tenth level 1, outside nothing. Facing left he is mirrored and the distance with him, so the light stays on the right side.
+- **Light on him.** `draw.ts` works out, when it is first needed, which pixels of his edge face the bulb: on the floor for every six units of distance, on the stairs for every
+  place. In the cone they take level 2, in its last tenth level 1, outside nothing. Facing left he is mirrored and the distance with him, so the light stays on the right side.
 - **Reduced motion.** The clock of all pictures stands at 0, and at 0 every room must look as approved.
 
 ## The robot
@@ -101,10 +113,28 @@ and 25 wide. The whole house is 564 rows.
 | `list_skills({ group })` | middle left, bars | skills with the projects that used them | |
 | `get_cv()` | middle right, sheet with a head | the CV | it opens |
 | `contact()` | bottom left, envelope | email, GitHub, LinkedIn | three links |
-| `find_thing({ name })` | bottom right, map pin | the thing by the name before the colon of its label | he walks there |
+| `find_thing({ name })` | bottom right, map pin | the first thing by the name before the colon of its label, with its room and floor | he walks there |
 
 `REQUESTS` are the six buttons. "Show me the MCP server" makes two calls, the second from the result of the first. The log shows the real call, the real result and the time of the
 function alone. The flight (`TRIP`, `rooms/workshop/flight.ts`) is staging of 1.15 s: another press skips it, reduced motion leaves it out.
+
+## The rooms
+
+Every thing answers; *opens* is what follows. The four lamps switch their room's light, on him too. Plants, swords, figures, books in between, shoes and umbrella are picture and have no button.
+
+| Room | Things that answer | What opens | Moves by itself |
+|---|---|---|---|
+| garden | the neighbour ducks behind the fence, a sunflower gives a sun that flies to Thọ, the slime jumps, the mailbox flag, the parcel | contact; the project on the parcel | the neighbour sways and blinks, a sunflower nods, the slime wanders |
+| study | sunflower and sunshroom give suns, the fan turns, album leaf, laptop types a line, drawer, lamp, pylon | album, projects, CV, X-ray | cursor, tower's two colours, packets, the crystal |
+| hall | the stairs; four plaques and six branches light up | plaques the CV, branches their project | a packet climbs the history |
+| landing | the stairs, NOW's ring closes and opens, router, lamp | the CV | the packet arrives, three dots, the router's lights |
+| workshop | see "The robot" and `rooms/workshop/` | cases, projects, the robot, X-ray | the Seer paints, robot, cabinet, packets |
+| gallery | each picture's lamp brightens, the mushroom opens one eye, the slime on the TV jumps | the album at that picture | the Z of the sleeper, the slime |
+| library | terminal types a line, a volume comes out of its row, lamp | projects; the volume's project | cursor |
+
+**Things on the stairs.** A thing with `tread` (1 to 23) in place of `at` is used from that step: he walks onto it and stays there. Under a plaque or beside a branch he hides neither. From the
+stairs he answers standing, without the hand stretched out. The first plaque (2018) hangs beside the foot and is used from the floor. The four branches of 2025 have their buttons side by side, each on
+a part of its own branch.
 
 ## How a room module becomes a room in the house
 
@@ -128,18 +158,19 @@ A module is one file named like the room, `scripts/house/<id>.py`; `workshop.py`
 5. **`look.ts`**: import those files into a `Look`. A room without anything moving is `{ piece }`. `light.by` is the id of the lamp in `things.ts`.
    `draw(pen)` places the sprites every frame, back to front: `pen.put(name, dx, dy)`, or `pen.thing(id, name)` for something that gets a rim when pointed at.
    The page picks `.lit` by itself. Time only comes from `pen.t`; `pen.since(id)` is the time since a thing was used, `pen.on(id)` whether it is on.
-   `pen.answer(id)` is `since` for a movement in answer, Infinity with reduced motion. A thing of several sprites calls `pen.rim(id, name)` for each before it draws any.
+   `pen.answer(id)` is `since` for a movement in answer, Infinity with reduced motion; an answer that is not a movement (light, a face) uses `since`, so it is there with reduced motion too. A thing of several sprites calls `pen.rim(id, name)` for each before it draws any.
+   `over(pen)`, optional: what flies in front of him and past the room's edge. `pen.man` is the middle of his chest from the room's corner, `pen.warm(alpha)` a warm flash over him.
    `running(pen)`, optional: what keeps its colours in the X-ray, drawn once more on top. Leave it out if nothing in the room is running. Such a sprite must be drawn in its own colours
    (`in_colour` in `workshop.py`); what `running` draws whole can be left out of `draw` while `pen.blue`.
 6. **`things.ts`**: one entry per thing he can use, from the module's `THINGS`:
-   `id` (unique in the house), `label`, `box` [x, y, w, h] round the art and inside the room, `at` (where he stands), `face` (1 right, -1 left), and `say` for a
+   `id` (unique in the house), `label`, `box` [x, y, w, h] round the art and inside the room, `at` (where he stands) or, in the hall, `tread` (the step he stands on), `face` (1 right, -1 left), and `say` for a
    line the owner has approved. A thing used once is off, twice on again.
    `opens`: a page of the site or a panel, 0.45 s after his hand has reached the thing, so that it can answer with a small movement first. Values: a project id, a case study id,
    `projects`, `gallery` (with `picture`, the `file` of the picture it starts with), `cv`, `contact`, `robot`, `xray`. `cbpo`, `singlekey`, `yokara` and `suzu` name both a project and a case
    study: alone they open the project, `case:suzu` opens the case study. A label that names a case takes its title from `cases[id].title`, never typed again. `at` must lie between world x 16 and 1552 on the ground, 388 and 1552 upstairs.
 7. **Check**: `node --test tests/house.test.ts`, `node scripts/verify-house.mjs`, and look at the room with the lamp on and off, with him in front of it.
 
-All seven rooms are already listed in `rooms/things.ts` and `rooms/looks.ts`, so finishing a room touches only its own module and folder.
+All seven rooms are listed in `rooms/things.ts` and `rooms/looks.ts`, so a change to a room touches only its own module and folder.
 Nothing stands in front of the lane: he is always drawn over the room. Two rooms share one post, the left post of the right-hand room.
 
 ## Assets
@@ -147,7 +178,8 @@ Nothing stands in front of the lane: he is always drawn over the room. Two rooms
 | assetId | What | Made by |
 |---|---|---|
 | `house-workshop` | Workshop: piece, light, sprites, leads | `workshop.py`, `export.py` |
-| `house-shells`, `house-stairs`, `house-roof`, `house-night` | Shells, stairs, roof, sky, city, lawn | `shell.py` |
+| `house-garden`, `house-study`, `house-hall`, `house-landing`, `house-gallery`, `house-library` | The other six: piece and sprites; study, landing and library with light, study with leads | their modules, `export.py` |
+| `house-stairs`, `house-roof`, `house-night` | Stairs, roof, sky, city, lawn | `shell.py` |
 | `house-tho`, `house-tho-climb` | Thọ | `tho.py` from `THO` in `figures.py` |
 | `house-seer` | The Grey Seer, seven poses | `seer_pose` in `figures.py` from `SEER` |
 | `house-robot`, `house-minis` | The pylon's worker (left, and mirrored right; with and without its card), painted and grey figures | `probe.py`, `minis2.py` |
@@ -155,9 +187,10 @@ Nothing stands in front of the lane: he is always drawn over the room. Two rooms
 
 ## Known limits
 
-- On the stairs he takes no lamp light, because neither hall nor landing has a lamp yet (`shortcut` in `draw.ts`).
+- Hall, gallery and garden have lamps that cannot be switched and give him no lit edge.
 - From the garden to the library is a walk of about half a minute.
 - The numbers under the machines give way to the robot's panel; only the robot keeps its own then.
-- Opened from disk (`single_file.py`), the CV's PDF and the gallery's pictures are not there.
+- `find_thing` finds the first of several things with one name: four rooms have a "Lamp".
+- The packed file needs its two folders beside it for the album and the CV.
 - A build without git and without `VERCEL_GIT_COMMIT_SHA` shows only its day.
 - Not tested: real phones, a screen reader, Safari and Firefox, the numbers on a Vercel build.

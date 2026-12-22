@@ -1,5 +1,5 @@
 /** Where Sparkle hides, and every word of the game. The rules: docs/PIXEL_HOUSE_TRIAL.md. */
-import { place, top, type RoomId } from '../layout.ts'
+import { place, top, type Lane, type RoomId } from '../layout.ts'
 import { spot, type Spot } from '../world.ts'
 
 export type PlaceId = 'umbrella' | 'plush' | 'flower' | 'statue' | 'parcel' | 'shroom' | 'picture' | 'plaque' | 'book'
@@ -32,14 +32,14 @@ export const hide = (id: PlaceId) => HIDES.find((h) => h.id === id)!
 
 /** She is one thing to use, wherever she is. */
 export const SPARKLE = 'sparkle'
-const inWorld = (h: Omit<Hide, 'id' | 'line'>, say?: string, instead?: string): Spot => {
+const inWorld = (h: Omit<Hide, 'id' | 'line'>, say?: string, instead?: string): Spot & { lane: Lane } => {
   const { x, lane } = place(h.room), [bx, by, bw, bh] = h.box
   return { id: SPARKLE, label: h.label, heard: h.heard || undefined, box: [bx + x, by + top(lane), bw, bh], at: h.at + x, face: h.face, say, instead, room: h.room, lane }
 }
-const SPOT = Object.fromEntries(HIDES.map((h) => [h.id, inWorld(h, h.line, h.id === 'picture' ? 'picture-2' : undefined)])) as Record<PlaceId, Spot>
+const SPOT = Object.fromEntries(HIDES.map((h) => [h.id, inWorld(h, h.line, h.id === 'picture' ? 'picture-2' : undefined)])) as Record<PlaceId, Spot & { lane: Lane }>
 export const spotOf = (id: PlaceId) => SPOT[id]
 /** On her shelf after a round; what she says there depends on her notes. */
-export const HOME: Spot = { ...inWorld({ ...hide('plush'), label: 'Sparkle', heard: '' }), say: undefined }
+export const HOME: Spot & { lane: Lane } = { ...inWorld({ ...hide('plush'), label: 'Sparkle', heard: '' }), say: undefined }
 
 /** The fifth hiding place is a second Thọ. */
 export const DOUBLE = { label: 'Thọ?', heard: 'With red ribbons and a fox mask', line: 'I do your walk better.' }

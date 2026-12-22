@@ -11,7 +11,7 @@ import type { Page } from './pages.ts'
 import { contact } from './robot.ts'
 
 /** The site's own project list, project page, CV, contact links and case studies, in a dialog over the room. */
-export function Paper({ start, onClose }: { start: Exclude<Page, { kind: 'gallery' }>; onClose: () => void }) {
+export function Paper({ start, onClose }: { start: Exclude<Page, { kind: 'gallery' | 'seer' }>; onClose: () => void }) {
   const { content } = useLocale()
   const { text } = content
   const [page, setPage] = useState(start)

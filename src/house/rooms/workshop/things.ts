@@ -7,7 +7,7 @@ const title = (id: keyof typeof en.cases) => en.cases[id].title
 export const things: readonly RoomThing[] = [
   { id: 'boxes', label: `Parcels: ${title('cbpo-shipping')}`, box: [16, 155, 45, 52], at: 74, face: -1, opens: 'cbpo-shipping' },
   { id: 'printer', label: `3D printer: ${title('cbpo-cicd')}`, box: [68, 135, 46, 74], at: 127, face: -1, opens: 'cbpo-cicd' },
-  { id: 'seer', label: 'Grey Seer', box: [188, 134, 75, 82], at: 168, face: 1, say: 'If it smears, the brush betrayed me.' },
+  { id: 'seer', label: 'Grey Seer: Draw for him', box: [188, 134, 75, 82], at: 168, face: 1, opens: 'seer' },
   { id: 'lamp', label: 'Lamp', box: [241, 78, 96, 56], at: 298, face: 1 },
   { id: 'laptop', label: 'Laptop: Projects', box: [331, 133, 52, 36], at: 318, face: 1, opens: 'projects' },
   { id: 'rack', label: `Servers: ${title('cbpo-migration')}`, box: [334, 176, 33, 25], at: 380, face: -1, opens: 'cbpo-migration' },

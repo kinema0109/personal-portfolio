@@ -8,6 +8,8 @@
 .house-numbers p { position: absolute; left: 0; top: 0; visibility: hidden; margin: 0; padding: 4px 8px 5px; width: max-content; max-width: calc(100vw - 16px); font-family: 'VT323', var(--font-label); font-size: 1.25rem; line-height: 1.1; color: #cfe6ff; background: #0a0f1f; border: 2px solid #3fa7ff; }
 .house-numbers b { display: block; font-weight: 400; color: #f2b544; }
 .house-numbers b.is-inline { display: inline; }
+/* On a phone in two lines, so that it fits beside the build's. */
+@media (max-width: 599px) { .house-numbers b.is-guess { display: block; } }
 .house-numbers i { position: absolute; left: -2px; top: -2px; width: 2px; height: 1px; background: #3fa7ff; transform-origin: 0 0; }
 .house-odds p { position: absolute; left: 0; top: 0; visibility: hidden; margin: 0; padding: 4px 8px 5px; width: max-content; font-family: 'VT323', var(--font-label); font-size: 1.25rem; line-height: 1.1; color: #f2b544; background: #0a0f1f; border: 2px solid #f2b544; }
 .house-things { outline: none; position: absolute; left: 0; top: 0; width: 0; height: 0; }

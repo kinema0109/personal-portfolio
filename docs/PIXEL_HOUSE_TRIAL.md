@@ -11,7 +11,7 @@ six have their pictures in `tests/fixtures/house-<room>.png`, and the page shows
 ## Run and check
 
 - Dev: `npm run dev`, then `/house.html`. `npm run build` also builds it (`vite.house.config.ts`, files in `dist/house/`).
-- One file to double click: `npm run build`, then `py scripts/house/single_file.py OUT.html`. The album's pictures and the CV are copied into `gallery/` and `cv/` beside
+- One file to double click: `py scripts/house/single_file.py OUT.html`. It builds for itself, with the Seer's panel inside instead of loaded later. The album's pictures and the CV are copied into `gallery/` and `cv/` beside
   it; move them together.
 - `py scripts/house/workshop.py`: the workshop's script still draws the approved picture (0 pixels differ).
 - `node scripts/house/same-picture.mjs [URL]`: so does the running page, with reduced motion, for all seven rooms and the workshop's X-ray. What a fixture leaves
@@ -19,12 +19,13 @@ six have their pictures in `tests/fixtures/house-<room>.png`, and the page shows
   on the landing Thọ himself, whose lit edge follows the page's rule and not the picture's.
 - `node --test tests/house.test.ts`: every room to every other by tap and by keys, a change of mind anywhere on the stairs, ends of the floors,
   things used from the stairs, the whole house on six screens. `node --test tests/robot.test.ts`: the six functions, unknown names, everything a thing can open.
+  `node --test "tests/seer-*.test.ts"`: see "The Seer guesses".
   `node --test tests/looks.test.ts`: every thing answers and gets a rim, every sprite named exists, whole pixels, and nothing moves with reduced motion.
 - `node scripts/house/foot-drift.mjs`: from the drawn pixels, how far the planted shoe drifts on the floor (limit 1) and is off its tread (limit 2).
 - `node scripts/verify-house.mjs [URL] [WORDS]`: the real page by keys and by tap at 1440, 768 and 390 px, with and without reduced motion: every room and back, the
-  stairs, every thing and what it opens, the robot's requests, the X-ray; then the frame rate with a CPU slowed 6 times. WORDS runs only the parts whose name holds them:
-  `walks` is all but the frame rate, `frames` the frame rate alone, `library` one room. The walks run two at a time on a fast clock and paint nothing, about four minutes in all; one walk and the
-  frame rate run as a visitor sees them. Measure the frame rate alone and on the built page (`npx vite preview`), never on the dev server.
+  stairs, every thing and what it opens, the robot's requests, the X-ray, the Seer's panel; then the frame rate with a CPU slowed 6 times. WORDS runs only the parts whose name holds them:
+  `walks` is all but the frame rate, `frames` the frame rate alone, `library` one room, `seer` his panel. The walks run two at a time on a fast clock and paint nothing, about five minutes in all; one walk, the
+  Seer's panel and the frame rate run as a visitor sees them. Measure the frame rate alone and on the built page (`npx vite preview`), never on the dev server.
 
 The browser checks need `npm install --no-save --package-lock=false playwright`. The Python scripts need Pillow and numpy, and `node` for the plan.
 
@@ -58,6 +59,7 @@ No image generator is used for this house: every picture is drawn by code at one
 | `src/house/House.tsx` | The frame loop, input, the real button over each thing |
 | `src/house/pages.ts`, `Paper.tsx` | What a thing opens; the site's own pages in a dialog |
 | `src/house/robot.ts`, `RobotPanel.tsx` | The robot's six functions, its requests and its log; the panel |
+| `src/house/seer/` | The Seer's panel, his eyes and his network, see "The Seer guesses" |
 | `src/house/Numbers.tsx`, `build.ts` | The X-ray's numbers; commit and day of the build, put in by `vite.house.config.ts` |
 | `src/house/rooms/<id>/` | One room, see below. `study/sun.ts` (the suns that fly to him) and `hall/history.ts` (the packet's way up the wall) serve two rooms each |
 | `scripts/house/<id>.py` | One module a room |
@@ -66,6 +68,8 @@ No image generator is used for this house: every picture is drawn by code at one
 | `scripts/house/export.py` | A room module into the files the page loads |
 | `scripts/house/tho.py` | All frames of Thọ from the approved figure |
 | `scripts/house/figures.py` | Thọ and the Grey Seer as grids, and the Seer's poses |
+| `scripts/house/export_seer.py` | The panel's pictures, from `seer_poses.py` and `seer_scene.py` |
+| `scripts/house/seer/` | How his network was trained: README, results, scripts |
 
 After a change in `layout.ts` or `hand.py` run `py scripts/house/shell.py`, then `py scripts/house/export.py` with every finished room; after a
 change of the flight or of his grid `py scripts/house/tho.py`. Never edit their PNGs by hand.
@@ -128,7 +132,7 @@ Every thing answers; *opens* is what follows. The four lamps switch their room's
 | study | sunflower and sunshroom give suns, the fan turns, album leaf, laptop types a line, drawer, lamp, pylon | album, projects, CV, X-ray | cursor, tower's two colours, packets, the crystal |
 | hall | the stairs; four plaques and six branches light up | plaques the CV, branches their project | a packet climbs the history |
 | landing | the stairs, NOW's ring closes and opens, router, lamp | the CV | the packet arrives, three dots, the router's lights |
-| workshop | see "The robot" and `rooms/workshop/` | cases, projects, the robot, X-ray | the Seer paints, robot, cabinet, packets |
+| workshop | see "The robot" and `rooms/workshop/` | cases, projects, the robot, the Seer's panel, X-ray | the Seer paints, robot, cabinet, packets |
 | gallery | each picture's lamp brightens, the mushroom opens one eye, the slime on the TV jumps | the album at that picture | the Z of the sleeper, the slime |
 | library | terminal types a line, a volume comes out of its row, lamp | projects; the volume's project | cursor |
 
@@ -166,12 +170,36 @@ A module is one file named like the room, `scripts/house/<id>.py`; `workshop.py`
    `id` (unique in the house), `label`, `box` [x, y, w, h] round the art and inside the room, `at` (where he stands) or, in the hall, `tread` (the step he stands on), `face` (1 right, -1 left), and `say` for a
    line the owner has approved. A thing used once is off, twice on again.
    `opens`: a page of the site or a panel, 0.45 s after his hand has reached the thing, so that it can answer with a small movement first. Values: a project id, a case study id,
-   `projects`, `gallery` (with `picture`, the `file` of the picture it starts with), `cv`, `contact`, `robot`, `xray`. `cbpo`, `singlekey`, `yokara` and `suzu` name both a project and a case
+   `projects`, `gallery` (with `picture`, the `file` of the picture it starts with), `cv`, `contact`, `seer`, `robot`, `xray`. `cbpo`, `singlekey`, `yokara` and `suzu` name both a project and a case
    study: alone they open the project, `case:suzu` opens the case study. A label that names a case takes its title from `cases[id].title`, never typed again. `at` must lie between world x 16 and 1552 on the ground, 388 and 1552 upstairs.
 7. **Check**: `node --test tests/house.test.ts`, `node scripts/verify-house.mjs`, and look at the room with the lamp on and off, with him in front of it.
 
 All seven rooms are listed in `rooms/things.ts` and `rooms/looks.ts`, so a change to a room touches only its own module and folder.
 Nothing stands in front of the lane: he is always drawn over the room. Two rooms share one post, the left post of the right-hand room.
+
+## The Seer guesses
+
+`Grey Seer: Draw for him` in the workshop opens a panel: the visitor draws on his easel by mouse, finger or pen, and he says what it is while the line grows. `Draw one for me` draws one of sixty drawings
+of the data set for everyone who does not want to. A small neural network does it, in the visitor's browser: 20 words, 35,464 weights of 8 bits, no library, no worker, nothing is sent.
+
+| File in `src/house/seer/` | What |
+|---|---|
+| `SeerPanel.tsx`, `seer.css` | The dialog: sheet, pointer, bars, his picture |
+| `sheet.ts` | Sizes, ink of two units, the drawings on the sheet; without DOM |
+| `guess.ts` | His eyes (28 x 28 cells) and the network; works in slices of 5 ms so that the page can draw in between |
+| `mind.ts` | What he makes of it: the bars, his words, his pose. A change must last 250 ms, and he turns away 1.2 s after the last ink if nothing reaches 35 % |
+| `net.ts`, `drawings.json` | The weights, written by `scripts/house/seer/export_net.py`; the sixty drawings |
+| `back.png`, `sprites.png`, `sprites.json` | Written by `export_seer.py`, four poses from his approved grid |
+
+**Loaded when he is asked.** All of that is a file of its own (56 KB packed) that the page fetches when the panel opens for the first time; until it is there the house goes on, and without a connection nothing opens. Behind the panel
+the house waits, as behind every page. **In the X-ray** the box at his feet says `no drawing yet`, then his last leading word and its per cent, e.g. `your drawing: cat 71%`, also after `Draw one for me`. It is one of the numbers in `Numbers.tsx`, so
+the game's boxes keep clear of it; on a phone it has two lines.
+
+**How good he is.** Of 27,940 drawings he had never seen, 95.8 % right at once and 99.1 % among his first three; with half of the ink 79 %. The per cent he shows mean what they say to within 5 points. `scripts/house/seer/RESULTS.md` has every
+word, what he mixes up, and how it was measured; the README beside it how to train him again. The data is Google's Quick, Draw!, CC BY 4.0, and the panel says so.
+
+**Checks.** `node --test "tests/seer-*.test.ts"`: he sees and says the same as PyTorch on 500 drawings, any sheet gets an answer, under 10 ms a guess; his words, bars and poses; the sheet on ten screens. `verify-house.mjs` with `seer`: the panel by keys, mouse
+and touch, and his box beside those of the game. `node scripts/house/seer/through-page.mjs`: 200 drawings as pointer events on the built page.
 
 ## The small game
 
@@ -219,6 +247,7 @@ newcomer's first draw is among hall, study and garden, without the hall if he is
 | `house-tho`, `house-tho-climb` | Thọ | `tho.py` from `THO` in `figures.py` |
 | `house-seer` | The Grey Seer, seven poses | `seer_pose` in `figures.py` from `SEER` |
 | `house-robot`, `house-minis` | The pylon's worker (left, and mirrored right; with and without its card), painted and grey figures | `probe.py`, `minis2.py` |
+| `house-seer-panel` | The Seer at his easel: four poses, sheet, brush, wall | `export_seer.py` from `SEER` |
 | `house-game` | The small game: Sparkle, her nine disguises, pots, painted figures, the double's tails | `sparkle.py` |
 | `house-signs` | The six signs of the cabinet, 7 x 6 each | `SIGNS` in `workshop.py` |
 
@@ -228,7 +257,9 @@ newcomer's first draw is among hall, study and garden, without the hall if he is
 - From the garden to the library he runs about 17 seconds: on a way longer than 100 units, or with an arrow held for 0.7 s, he runs.
 - The small game: her rules are tested against made-up visitors, not real ones. A phone held upright shows 167 units of the house, so there she is out of sight sooner than on a wide screen.
 - The numbers under the machines give way to the robot's panel; only the robot keeps its own then.
+- The Seer knows twenty words and has no "none of these": whatever is drawn, he names one of them. His weakest is the mouse (80 %), for the data set mixes animals and computer mice under that word.
+- With reduced motion some phones show the Seer without his feet from the place where he is used; then his number is missing until Thọ goes on to the right.
 - `find_thing` finds the first of several things with one name: four rooms have a "Lamp".
 - The packed file needs its two folders beside it for the album and the CV.
 - A build without git and without `VERCEL_GIT_COMMIT_SHA` shows only its day.
-- Not tested: real phones, a screen reader, Safari and Firefox, the numbers on a Vercel build.
+- Not tested: real phones, a real pen, a screen reader, Safari and Firefox, the numbers on a Vercel build.

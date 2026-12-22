@@ -1,0 +1,4 @@
+# What fetch.sh, train.py and measure.py write here
+data/
+*.pt
+results.json

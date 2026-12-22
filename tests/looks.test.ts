@@ -36,7 +36,7 @@ const all = (look: Look, at: Parameters<typeof drawn>[1]) => (['draw', 'over', '
 
 test('every thing answers when he uses it: at once, and before anything opens', () => {
   for (const s of SPOTS) {
-    // The stairs carry him off, a pylon switches the X-ray, a lamp the light; the robot nods and the Seer speaks.
+    // The stairs carry him off, a pylon switches the X-ray, a lamp the light.
     if (s.go || s.opens === 'xray' || LOOKS[s.room].light?.by === s.id) continue
     const look = LOOKS[s.room], rest = all(look, {})
     const times = Array.from({ length: 23 }, (_, i) => i * 20)

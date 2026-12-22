@@ -1,0 +1,20 @@
+cat
+mouse
+fish
+mushroom
+flower
+tree
+house
+stairs
+book
+key
+sword
+umbrella
+crown
+star
+moon
+eyeglasses
+laptop
+cup
+envelope
+light bulb

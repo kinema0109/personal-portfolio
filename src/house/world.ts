@@ -11,7 +11,7 @@ import { THINGS } from './rooms/things.ts'
  * What a thing opens: a project's page, a case study or another page of the site (pages.ts), the robot's panel, or the X-ray, which
  * it switches. Four ids name both a project and a case study: alone they mean the project, with `case:` before them the study.
  */
-export type Opens = ProjectId | Exclude<CaseId, ProjectId> | `case:${CaseId}` | 'projects' | 'gallery' | 'cv' | 'contact' | 'robot' | 'xray'
+export type Opens = ProjectId | Exclude<CaseId, ProjectId> | `case:${CaseId}` | 'projects' | 'gallery' | 'cv' | 'contact' | 'seer' | 'robot' | 'xray'
 
 /** One thing he can use, as its room describes it. Positions count from the room's own top left corner. */
 interface Thing {

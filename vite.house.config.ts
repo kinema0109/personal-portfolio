@@ -12,9 +12,9 @@ const git = (...args: string[]): string | null => {
 const sha = process.env.VERCEL_GIT_COMMIT_SHA || git('rev-parse', 'HEAD')
 const build = { commit: sha?.slice(0, 7) ?? null, date: (sha && git('show', '-s', '--format=%cs', sha)) || new Date().toISOString().slice(0, 10) }
 
-/** The walkable house, built on its own after the site so the home page's bundle does not change by a byte. */
-export default defineConfig({
+/** The walkable house, built on its own after the site so the home page's bundle does not change by a byte. Mode `single` is for scripts/house/single_file.py: nothing is loaded later. */
+export default defineConfig(({ mode }) => ({
   plugins: [react()],
   define: { __BUILD__: JSON.stringify(build) },
-  build: { emptyOutDir: false, copyPublicDir: false, assetsDir: 'house', rollupOptions: { input: 'house.html' } },
-})
+  build: { emptyOutDir: false, copyPublicDir: false, assetsDir: 'house', rollupOptions: { input: 'house.html', output: { inlineDynamicImports: mode === 'single' } } },
+}))

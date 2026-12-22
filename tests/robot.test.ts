@@ -75,7 +75,7 @@ test('everything a room may open is there', () => {
   for (const id of CASE_IDS) assert.deepEqual(pageOf({ opens: `case:${id}` }), { kind: 'case', id })
   assert.deepEqual(pageOf({ opens: 'cbpo-mcp' }), { kind: 'case', id: 'cbpo-mcp' })
   for (const { id: opens } of PROJECTS) assert.deepEqual(pageOf({ opens }), { kind: 'project', id: opens })
-  for (const opens of ['projects', 'gallery', 'cv', 'contact'] as const) assert.equal(pageOf({ opens })?.kind, opens)
+  for (const opens of ['projects', 'gallery', 'cv', 'contact', 'seer'] as const) assert.equal(pageOf({ opens })?.kind, opens)
   for (const opens of ['robot', 'xray'] as const) assert.equal(pageOf({ opens }), null)
   for (const s of SPOTS) if (s.picture) assert.ok(s.opens === 'gallery' && galleryItems.some((i) => i.file === s.picture), `${s.id} names no picture of the gallery`)
 })

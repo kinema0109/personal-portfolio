@@ -6,18 +6,19 @@ import type { Entry } from './robot.ts'
 import type { Rect } from './game/beside.ts'
 
 /** Where the lines of the boxes meet their machines, and where the box wants its middle, in the workshop's units. */
-const LOWER = [{ x: 90, y: 210, mid: 74 }, { x: 350, y: 202, mid: 334 }, { x: 398, y: 216, mid: 411 }]
+const LOWER = [{ x: 90, y: 210, mid: 74 }, { x: 222, y: 216, mid: 214 }, { x: 350, y: 202, mid: 334 }, { x: 398, y: 216, mid: 411 }]
 /** The row the lower boxes begin at. */
 const ROW = 229
 /** Between the robot and its box, in CSS px: room for the robot's label. */
 const ABOVE = 40
 
 /** The X-ray's numbers, each measured or counted by the page itself. `placeNumbers` puts them where they belong. */
-export function Numbers({ last, rooms, fps, boxes }: { last: Entry | undefined; rooms: number; fps: RefObject<HTMLElement | null>; boxes: RefObject<HTMLDivElement | null> }) {
+export function Numbers({ last, drawing, rooms, fps, boxes }: { last: Entry | undefined; drawing: string | null; rooms: number; fps: RefObject<HTMLElement | null>; boxes: RefObject<HTMLDivElement | null> }) {
   return (
     <div className="house-numbers" ref={boxes}>
       <p><i />{last ? <>{last.call}{last.line && <b>{last.short}, {last.time}</b>}</> : 'no call yet'}</p>
       <p><i />{build.commit ? <>build {build.commit}<b>{buildDay}</b></> : <>build <b className="is-inline">{buildDay}</b></>}</p>
+      <p><i />{drawing ? <>your drawing: <b className="is-inline is-guess">{drawing}</b></> : 'no drawing yet'}</p>
       <p><i /><b className="is-inline">{rooms} of {PLACES.length}</b> rooms loaded</p>
       <p><i />page <b className="is-inline" ref={fps} /></p>
     </div>
@@ -47,7 +48,7 @@ export function placeNumbers(el: HTMLElement, view: { x: number; y: number }, { 
   LOWER.forEach((m, i) => {
     const left = lefts[i], up = sy(STOREY + m.y), at = sy(STOREY + ROW)
     // The robot's panel takes their place.
-    show(i + 1, left !== null && up > 0 && at + sizes[i + 1][1] + 8 <= edge && (i < 2 || counted) ? { x: left, y: at } : null, sx(room + m.x), up, at)
+    show(i + 1, left !== null && up > 0 && at + sizes[i + 1][1] + 8 <= edge && (i < 3 || counted) ? { x: left, y: at } : null, sx(room + m.x), up, at)
   })
   return placed
 }

@@ -2,7 +2,7 @@
  * Walks through the whole house (house.html) by keyboard and by tap at 1440, 768 and 390 px, with and without reduced
  * motion: into every room and back, up and down the stairs, a change of mind in the middle of them, every thing used, also from
  * the steps of the stairs, and what it opens closed again. Then the robot's requests, every page a dialog can show, the X-ray, the Tab order, the view of the
- * whole house at six sizes, whole rounds of the small game, and the frame rate with a slowed CPU.
+ * whole house at six sizes, the Seer's panel, whole rounds of the small game, and the frame rate with a slowed CPU.
  * The walks do not wait for the screen: the page takes five steps of 50 ms (the longest it allows itself) in every frame, and goes at the real
  * pace while a finger is down; where an arrow is to be let go it stands until the key is up. They paint nothing, for they never look at a pixel: the pictures
  * are same-picture.mjs's. One walk and the frame rate run as the visitor sees them.
@@ -10,6 +10,7 @@
  * Run:   node scripts/verify-house.mjs [URL] [WORDS]   (default: the dev server's /house.html; a file:// URL works;
  *        WORDS runs only the parts whose name holds them; `frames` is the frame rate alone, `walks` everything else)
  */
+import { readFileSync } from 'node:fs'
 import { chromium } from 'playwright'
 import { en } from '../src/content/i18n/en.ts'
 import { ALL } from '../src/house/camera.ts'
@@ -109,7 +110,8 @@ async function opened(page, name, s, close) {
     if (kind === 'gallery') {
       const src = await page.locator('dialog .album-art img').first().getAttribute('src')
       check(!picture || src.endsWith(picture), `${name}: ${s.label} opened ${src}`)
-    } else {
+    } else if (kind === 'seer') check((await page.locator('#seer-title').count()) === 1, `${name}: the Seer has no panel`)
+    else {
       const said = await page.locator('dialog .paper-title').first().innerText()
       check(kind === 'case' || kind === 'project' ? s.label.endsWith(said) : said === TITLES[kind], `${name}: ${s.label} opened ${said}`)
     }
@@ -428,6 +430,11 @@ async function pages(size, extra, name) {
   await flat('the list')
   await page.keyboard.press('Escape')
   await page.waitForFunction(() => !document.querySelector('dialog'))
+  await press('seer')
+  await page.waitForSelector('dialog[open]')
+  await flat('the Seer')
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('dialog'))
   // What other rooms may open: lent to the laptop for this page only.
   for (const [opens, picture, sel, want] of [['suzu', undefined, 'dialog .detail-list', 'CONTRIBUTIONS'], ['case:suzu', undefined, 'dialog .paper-title', 'live on Supabase'], ['cv', undefined, 'dialog .nav-cv', 'Download CV (PDF)'], ['contact', undefined, 'dialog .contact-links', 'LinkedIn'], ['gallery', 'gallery/04-fractured-world.webp', 'dialog .album-number', '03 / ']]) {
     await page.evaluate(([o, p]) => Object.assign(window.__house.spot('laptop'), { opens: o, picture: p }), [opens, picture])
@@ -459,12 +466,12 @@ async function xray(size, extra, name) {
     await page.waitForTimeout(400)
     const boxes = await page.evaluate(() => [...document.querySelectorAll('.house-numbers p')].filter((p) => getComputedStyle(p).visibility === 'visible').map((p) => { const r = p.getBoundingClientRect(); return { l: r.left, t: r.top, r: r.right, b: r.bottom, text: p.innerText } }))
     for (const [i, a] of boxes.entries()) {
-      seen.add(a.text.split(' ')[0].replace(/\d/, 'n'))
+      seen.add(a.text.split(' ')[0].replace(/\d/, 'n')).add(a.text)
       check(a.l >= 0 && a.r <= size[0] && a.t >= 0 && a.b <= size[1], `${name}: "${a.text}" leaves the screen at ${x}`)
       for (const b of boxes.slice(i + 1)) check(a.r <= b.l || b.r <= a.l || a.b <= b.t || b.b <= a.t, `${name}: "${a.text}" lies over "${b.text}" at ${x}`)
     }
   }
-  check(['no', 'build', 'n', 'page'].every((w) => seen.has(w)), `${name}: saw only ${[...seen]}`)
+  check(['no call yet', 'no drawing yet', 'build', 'n', 'page'].every((w) => seen.has(w)), `${name}: saw only ${[...seen]}`)
   await hold(page, SPOTS.find((s) => s.id === 'pylon').at)
   await page.keyboard.press('Enter'); await is(false, 'pylon')
   await finish(page, name)
@@ -593,7 +600,14 @@ async function play(size, extra, how, name, seed) {
   await phase(page, 'home')
   // The pots home, the figures behind him.
   if (how === 'keys') await goByKeys(page, { x: SPOTS.find((s) => s.id === 'seer').at, lane: 'ground' })
-  else await page.evaluate(() => document.querySelector('[data-thing=seer]').click())
+  else {
+    // He opens his panel, the pots wait behind it, and hop home once it is closed.
+    await page.evaluate(() => document.querySelector('[data-thing=seer]').click())
+    await page.waitForSelector('dialog[open]')
+    const held = await game(page); await page.waitForTimeout(400)
+    check((await game(page)).now === held.now, `${name}: the game went on behind the Seer's panel`)
+    await page.keyboard.press('Escape')
+  }
   await until(page, () => window.__house.game().march !== null, null, 40000)
   await page.waitForTimeout(800)
   await hold(page, STAIRS.foot + 20)
@@ -673,6 +687,103 @@ async function broken(size, extra, name) {
   await finish(page, name)
 }
 
+/** One drawing on the sheet, in units of 0 to 255, by mouse or by finger. */
+async function drawIt(page, touch, strokes, pause = 8) {
+  const cdp = await page.context().newCDPSession(page), b = await page.locator('.seer-sheet').boundingBox(), k = (Math.min(b.width, b.height) * 0.84) / 255
+  const send = (kind, p) => touch ? cdp.send('Input.dispatchTouchEvent', { type: ['touchStart', 'touchMove', 'touchEnd'][kind], touchPoints: kind === 2 ? [] : [p] })
+    : cdp.send('Input.dispatchMouseEvent', { type: ['mousePressed', 'mouseMoved', 'mouseReleased'][kind], ...p, button: 'left', buttons: kind === 2 ? 0 : 1, clickCount: 1 })
+  for (const s of strokes) {
+    let p
+    for (let i = 0; i < s.length; i += 2) { p = { x: b.x + b.width / 2 + (s[i] - 127.5) * k, y: b.y + b.height / 2 + (s[i + 1] - 127.5) * k }; await send(i ? 1 : 0, p); await page.waitForTimeout(pause) }
+    await send(2, p)
+  }
+}
+const DRAWINGS = JSON.parse(readFileSync(new URL('./house/seer/page-200.json', import.meta.url), 'utf8'))
+/** The Seer's panel at the real pace: loaded only now, drawn on, cleared, drawn for the visitor; then his box in the X-ray beside those of the game. */
+async function seer(size, extra, how, name) {
+  const page = await open(size, extra, false, 1), touch = size[3]
+  await watchGame(page)
+  const loaded = () => page.evaluate(() => performance.getEntriesByType('resource').some((e) => e.name.includes('SeerPanel')))
+  const box = () => page.evaluate(() => { const p = [...document.querySelectorAll('.house-numbers p')].find((q) => q.textContent.includes('drawing')); return getComputedStyle(p).visibility === 'visible' ? p.textContent : null })
+  const ink = () => page.evaluate(() => { const c = document.querySelector('.seer-sheet'), d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) n += d[i] === 0x3a && d[i + 1] === 0x3f; return n })
+  const press = async (label) => {
+    if (how === 'keys') {
+      const on = () => page.evaluate(() => document.activeElement.textContent)
+      for (let i = 0; i < 6 && (await on()) !== label; i++) await page.keyboard.press('Tab')
+      check((await on()) === label, `${name}: Tab does not reach ${label}`)
+      await page.keyboard.press('Enter')
+    }
+    else { const b = page.getByText(label, { exact: true }); await (touch ? b.tap() : b.click()) }
+  }
+  const { at } = SPOTS.find((s) => s.id === 'seer')
+  // The theft first: afterwards the camera is with him, and the odds are there.
+  await page.keyboard.down('ArrowRight'); await until(page, () => window.__house.game().phase !== 'before'); await page.keyboard.up('ArrowRight')
+  await phase(page, 'hidden')
+  await hold(page, at)
+  await page.keyboard.press('x'); await page.waitForTimeout(600)
+  check((await box()) === 'no drawing yet', `${name}: the X-ray says ${await box()}`)
+  check(!(await loaded()), `${name}: the network is loaded before anyone asks for it`)
+  if (how === 'keys') await page.keyboard.press('Enter')
+  else { const p = await free(page, 'seer'); check(p, `${name}: he cannot be pressed`); await (touch ? page.touchscreen.tap(p.x, p.y) : page.mouse.click(p.x, p.y)) }
+  await page.waitForSelector('dialog[open] .seer-sheet')
+  check(url.startsWith('file:') || (await loaded()), `${name}: the network did not come by itself`)
+  await page.waitForTimeout(400)
+  const says = () => page.locator('.seer-says').textContent(), heard = () => page.locator('.seer-dialog [role=status]').textContent()
+  check((await says()) === 'If it smears, the brush betrayed me.' && (await ink()) === 0, `${name}: he begins with ${await says()}`)
+  const inView = await page.evaluate(() => ['.seer-sheet', '.seer-says', '.seer-bars'].every((s) => { const r = document.querySelector(s).getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }))
+  check(inView, `${name}: sheet, words and bars are not on the screen together`)
+  // The longest word makes the longest box.
+  const { word, strokes } = DRAWINGS.find((d) => d.word === 'eyeglasses')
+  await drawIt(page, touch, strokes)
+  await until(page, (w) => document.querySelector('.seer-dialog [role=status]').textContent.startsWith(`${w} `), word)
+  check(/^eyeglasses \d\d%$/.test(await heard()) && (await says()).startsWith('Eyeglasses.') && (await ink()) > 60, `${name}: ${await heard()}, ${await says()}`)
+  check(await page.evaluate(() => scrollY === 0 && document.querySelector('dialog').scrollTop === 0), `${name}: the page scrolled under the hand`)
+  const guess = await heard()
+  await press('Clear the sheet')
+  await until(page, () => document.querySelector('.seer-says').textContent.startsWith('If it smears'))
+  check((await ink()) === 0, `${name}: the sheet is not clean`)
+  if (how !== 'keys') {
+    // Closed now: the last guess stays though the sheet is clean.
+    const close = page.locator('.seer-dialog .house-close'); await (touch ? close.tap() : close.click())
+  } else {
+    await press('Draw one for me')
+    await page.waitForTimeout(600); const half = await ink(); await page.waitForTimeout(2000)
+    check(half > 0 && (extra.reducedMotion ? half === (await ink()) : half < (await ink())), `${name}: he draws ${half}, then ${await ink()}`)
+    await until(page, () => / \d+%$/.test(document.querySelector('.seer-dialog [role=status]').textContent))
+    await press('Clear the sheet')
+    await drawIt(page, touch, strokes)
+    await until(page, (w) => document.querySelector('.seer-dialog [role=status]').textContent.startsWith(`${w} `), word)
+    await page.keyboard.press('Escape')
+  }
+  await page.waitForFunction(() => !document.querySelector('dialog'))
+  check((await page.evaluate(() => document.activeElement?.dataset?.thing)) === 'seer', `${name}: the focus did not come back to him`)
+  await page.waitForTimeout(100)
+  check((await box()) === `your drawing: ${guess}`, `${name}: the X-ray says ${await box()} after ${guess}`)
+  // His box with the game's two in this room, wherever he stands; watchGame looks at every frame.
+  const together = new Set()
+  for (const x of [440, 338, 260, 200, 120, 60, 20]) {
+    await hold(page, place('workshop').x + x); await page.waitForTimeout(500)
+    const odds = await page.evaluate(() => [...document.querySelectorAll('.house-odds p')].filter((p) => getComputedStyle(p).visibility === 'visible').length)
+    if (await box()) together.add(odds)
+  }
+  const m = await page.evaluate(() => window.__play)
+  check(!m.bad, `${name}: ${m.bad}`)
+  check(Math.max(...together) >= (size[0] < 1440 ? 1 : 2), `${name}: his box was never seen with those of the game, ${[...together]}`)
+  await finish(page, name, true)
+}
+
+/** Without a connection his panel does not open, and the house goes on. */
+async function noSeer(size, name) {
+  const page = await open(size, {}), { at } = SPOTS.find((s) => s.id === 'seer')
+  await page.route(/SeerPanel/, (r) => r.abort())
+  await hold(page, at); await page.keyboard.press('Enter'); await used(page, 'seer')
+  await page.waitForTimeout(800)
+  check((await page.locator('dialog').count()) === 0, `${name}: something opened`)
+  await hold(page, place('workshop').x + 318)
+  const s = SPOTS.find((q) => q.id === 'laptop'); await page.keyboard.press('Enter'); await opened(page, name, s, () => page.keyboard.press('Escape'))
+  await finish(page, name)
+}
+
 /** Between them: every room by keys and by tap, both ways through the hall and over the stairs. */
 const WAY = { far: ['study', 'garden', 'gallery'], near: ['library', 'landing', 'workshop'] }
 /** Every thing, a few rooms at a time. */
@@ -685,6 +796,8 @@ const jobs = [
   ...[SIZES[0], [1920, 1080, 1, false], [1440, 900, 2, false], ...SIZES.slice(1), [844, 390, 3, true]].map((s) => { const n = `whole house ${s[0]}@${s[2]}`; return [n, () => wholeHouse(s, {}, n)] }),
   ...SIZES.flatMap((s) => [{}, calm].map((e) => { const n = `requests ${s[0]}${e === calm ? ' reduced motion' : ''}`; return [n, () => requests(s, e, n)] })),
   ...SIZES.flatMap((s) => [[`pages ${s[0]}`, () => pages(s, {}, `pages ${s[0]}`)], [`x-ray ${s[0]}`, () => xray(s, {}, `x-ray ${s[0]}`)]]),
+  ...[[SIZES[0], {}, 'keys'], [SIZES[0], {}, 'mouse'], [SIZES[1], {}, 'touch'], [SIZES[2], {}, 'touch'], [SIZES[2], calm, 'keys']].map(([s, e, how]) => { const n = `seer ${how} ${s[0]}${e === calm ? ' reduced motion' : ''}`; return [n, () => seer(s, e, how, n)] }),
+  ['seer offline 1440', () => noSeer(SIZES[0], 'seer offline 1440')],
   ['x-ray 390 reduced motion', () => xray(SIZES[2], calm, 'x-ray 390 reduced motion')],
   ...SIZES.flatMap((s, i) => [{}, calm].flatMap((e, j) => ['keys', 'tap'].map((how) => { const n = `game ${how} ${s[0]}${e === calm ? ' reduced motion' : ''}`; return [n, () => play(s, e, how, n, 1 + i * 2 + j)] }))),
   ...[SIZES[0], SIZES[2]].flatMap((s) => [[`game button ${s[0]}`, () => herButton(s, {}, `game button ${s[0]}`)], [`game dark ${s[0]}`, () => dark(s, {}, `game dark ${s[0]}`)]]),
@@ -701,15 +814,16 @@ await Promise.all([1, 2].map(async () => {
 
 if (took.length) console.log(`(opening ${Math.round(opening.reduce((a, b) => a + b) / opening.length)} ms) `+`${took.length} parts in ${Math.round(performance.now() / 1000)} s, the longest: ${took.sort((a, b) => b[0] - a[0]).slice(0, 6).map(([s, n]) => `${n} ${s} s`).join(', ')}`)
 
-// Alone, so the walks above do not share the CPU it slows down. `least`: frames a second; without it 95 % of the frames must keep 60 a second.
+// Alone, so the walks above do not share the CPU it slows down. `least`: frames a second; without it 95 % of the frames must keep 60 a second, and while someone draws none may take longer than 34 ms.
 const probeAt = SPOTS.find((s) => s.id === 'probe').at
 const RATES = [
   ['near view', SIZES[0]], ['near view', SIZES[2]], ['whole house', SIZES[0], { keys: 'z', least: 50 }],
   ['near view, x-ray', SIZES[0], { keys: 'x' }], ['near view, x-ray', SIZES[2], { keys: 'x' }], ['whole house, x-ray', SIZES[0], { keys: 'xz', least: 50 }], ['whole house, x-ray', SIZES[2], { keys: 'xz', least: 50 }],
   ['robot in flight', SIZES[0], { fly: true }], ['robot in flight', SIZES[2], { fly: true }],
+  ['drawing for the Seer', SIZES[0], { draw: true }], ['drawing for the Seer', SIZES[2], { draw: true }],
   ['march', SIZES[0], { game: 'march' }], ['march', SIZES[2], { game: 'march' }], ['theft, x-ray', SIZES[0], { keys: 'x', game: 'theft' }], ['theft, x-ray', SIZES[2], { keys: 'x', game: 'theft' }],
 ]
-for (const [what, size, { keys = '', fly = false, least = 0, game: part = '' } = {}] of ONLY === '' || ONLY === 'frames' ? RATES : []) {
+for (const [what, size, { keys = '', fly = false, draw = false, least = 0, game: part = '' } = {}] of ONLY === '' || ONLY === 'frames' ? RATES : []) {
   const page = await open(size, {}, false, part ? 1 : null)
   if (part === 'march') {
     // As at the end of a round, the figures painted and he beside the Seer.
@@ -718,12 +832,16 @@ for (const [what, size, { keys = '', fly = false, least = 0, game: part = '' } =
   }
   for (const k of keys) await page.keyboard.press(k)
   if (fly) { await hold(page, probeAt); await page.keyboard.press('Enter'); await page.waitForSelector('.robot-panel') }
+  if (draw) { await page.evaluate(() => { window.__house.world.open = 'seer' }); await page.waitForSelector('.seer-sheet') }
   await page.waitForTimeout(700)
   const cdp = await page.context().newCDPSession(page)
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: 6 })
   // The theft begins after 60 units of the way, and is measured from its first frame.
   if (part === 'theft') { await page.keyboard.down('ArrowRight'); await until(page, () => window.__house.game().phase !== 'before'); await page.keyboard.up('ArrowRight') }
-  else if (!fly) await page.keyboard.down('ArrowLeft')
+  else if (!fly && !draw) await page.keyboard.down('ArrowLeft')
+  // Eight drawings by mouse or finger, one after the other, for as long as the frames are counted.
+  let going = draw
+  const hand = (async () => { for (let i = 3; going; i = (i + 25) % 200) { await drawIt(page, size[3], DRAWINGS[i].strokes); await page.evaluate(() => document.querySelector('.seer-do button').click()) } })()
   const f = await page.evaluate((flying) => new Promise((done) => {
     const at = []; let ask = 0
     const go = (t) => {
@@ -734,8 +852,9 @@ for (const [what, size, { keys = '', fly = false, least = 0, game: part = '' } =
     }
     requestAnimationFrame(go)
   }), fly)
+  going = false; await hand
   const fps = 1000 / (f.reduce((a, b) => a + b) / f.length), p95 = f[Math.floor(f.length * 0.95)]
-  const ok = least ? fps >= least : p95 <= 17
+  const ok = draw ? f.at(-1) <= 34 : least ? fps >= least : p95 <= 17
   console.log(ok ? 'ok' : 'FAIL', `frames ${what}, ${size[0]} px, CPU 6x slower: ${fps.toFixed(0)} fps, 95% within ${p95.toFixed(1)} ms, worst ${f.at(-1).toFixed(1)} ms`)
   if (!ok) failed.push(what)
   await page.context().close()

@@ -8,6 +8,7 @@ import { pageOf, type Page } from './pages.ts'
 import { Paper } from './Paper'
 import { ask, leave, newTalk, tick, type Entry, type Result } from './robot.ts'
 import { RobotPanel } from './RobotPanel'
+import type { SeerPanel } from './seer/SeerPanel'
 import { flight, HOME } from './rooms/workshop/flight.ts'
 import { extras, loadGame, type GameArt } from './game/draw'
 import { eyeX, oddsNow, stepGame, type Game } from './game/game.ts'
@@ -72,6 +73,10 @@ export function House() {
   const [asking, setAsking] = useState(false)
   const [log, setLog] = useState<readonly Entry[]>([])
   const [page, setPage] = useState<Page | null>(null)
+  /** The Seer's panel, his network and his drawings: loaded when he is first asked. */
+  const Seer = useRef<typeof SeerPanel>(null)
+  /** His last guess of this visit, e.g. `cat 71%`. */
+  const [drawing, setDrawing] = useState<string | null>(null)
   /** Where the focus goes when the dialog closes. */
   const back = useRef<HTMLElement | null>(null)
   /** The visitor has pressed, tapped or focused anything at all. */
@@ -112,7 +117,12 @@ export function House() {
   const openThing = (id: string) => {
     const s = spot(id), next = pageOf(s)
     if (s.opens === 'robot') { held.current = []; sent.current = false; look.current = null; setPointed(null); setWhole(false); setAsking(true); return }
-    if (next) openPage(next, document.querySelector<HTMLElement>(`[data-thing=${id}]`))
+    const button = document.querySelector<HTMLElement>(`[data-thing=${id}]`)
+    if (next?.kind === 'seer') {
+      const { x } = world.current
+      // On a slow line the house goes on meanwhile; who has walked on does not want it any more, and without a line nothing opens.
+      void import('./seer/SeerPanel').then((m) => { Seer.current = m.SeerPanel; if (world.current.x === x && !shown.current.page) openPage(next, button) }, console.error)
+    } else if (next) openPage(next, button)
   }
   /** The robot is back with its last card: what it found opens by itself where it is one thing. */
   const show = (r: Result) => {
@@ -350,7 +360,7 @@ export function House() {
         <canvas ref={canvas} width={size.w * size.k} height={size.h * size.k} style={css} aria-hidden="true" />
         <div className={`house-xray${xray ? ' is-on' : ''}`}>
           <canvas ref={blueprint} width={size.w * size.k} height={size.h * size.k} style={css} aria-hidden="true" />
-          {!size.map && art && <Numbers last={log.at(-1)} rooms={art.loaded} fps={fps} boxes={numbers} />}
+          {!size.map && art && <Numbers last={log.at(-1)} drawing={drawing} rooms={art.loaded} fps={fps} boxes={numbers} />}
           {!size.map && <Odds odds={chance} boxes={odds} />}
         </div>
         <div className="house-things" ref={things} tabIndex={-1}>
@@ -385,7 +395,9 @@ export function House() {
         </p>
       </div>
       {asking && <RobotPanel panelRef={panel} log={log} room={panelRoom(size, xray)} onAsk={request} onOpen={(p) => openPage(p, inPanel())} onClose={() => closePanel(true)} />}
-      {page && (page.kind === 'gallery' ? <GalleryPanel start={page.picture} onClose={() => setPage(null)} /> : <Paper start={page} onClose={() => setPage(null)} />)}
+      {page && (page.kind === 'gallery' ? <GalleryPanel start={page.picture} onClose={() => setPage(null)} />
+        : page.kind === 'seer' ? Seer.current && <Seer.current onClose={(guess) => { if (guess) setDrawing(guess); setPage(null) }} />
+        : <Paper start={page} onClose={() => setPage(null)} />)}
     </>
   )
 }

@@ -5,7 +5,7 @@ import type { ProjectId } from '../content/types.ts'
 import type { RoomThing } from './world.ts'
 
 export type Page =
-  | { kind: 'projects' | 'cv' | 'contact' } | { kind: 'project'; id: ProjectId } | { kind: 'case'; id: CaseId }
+  | { kind: 'projects' | 'cv' | 'contact' } | { kind: 'seer' } | { kind: 'project'; id: ProjectId } | { kind: 'case'; id: CaseId }
   /** `picture`: the `file` of the picture it starts with. */
   | { kind: 'gallery'; picture?: string }
 
@@ -16,6 +16,7 @@ export function pageOf({ opens, picture }: Pick<RoomThing, 'opens' | 'picture'>)
   switch (opens) {
     case undefined: case 'robot': case 'xray': return null
     case 'projects': case 'cv': case 'contact': return { kind: opens }
+    case 'seer': return { kind: opens }
     case 'gallery': return { kind: opens, picture }
     default: return isProject(opens) ? { kind: 'project', id: opens } : { kind: 'case', id: opens.replace('case:', '') as CaseId }
   }

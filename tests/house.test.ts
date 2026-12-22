@@ -244,7 +244,7 @@ test('the whole house is on every screen, both ends and both floors, until he wa
 })
 
 test('the robot and the cabinet stay in view above its panel', () => {
-  for (const [w, h, dpr] of [[1440, 900, 1], [768, 1024, 2], [390, 844, 3]] as const) for (const xray of [false, true]) {
+  for (const [w, h, dpr] of [[1440, 900, 1], [768, 1024, 2], [390, 844, 3], [390, 664, 3], [375, 667, 2], [375, 548, 2], [360, 612, 3]] as const) for (const xray of [false, true]) {
     const size = fit(w, h, dpr, false), edge = h - 8 - panelRoom(size, xray)
     const at = abovePanel({ x: aimX(START.x, size, false), y: aimY(STOREY + FLOOR, size, false) }, size, edge, false, xray)
     for (const id of ['probe', 'cabinet']) {

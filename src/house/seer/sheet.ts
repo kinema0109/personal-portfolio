@@ -9,11 +9,11 @@ export const INK = '#3a3f58'
 
 export interface Fit { upright: boolean; /** CSS px a unit; a whole number of device pixels. */ unit: number }
 
-/** The biggest whole number of device pixels a unit at which the picture, the bars and the bar with Close fit the screen. */
+/** The biggest whole number of device pixels a unit at which the picture, the bars, both buttons and the bar with Close fit the screen. */
 export function fit(width: number, height: number, dpr: number): Fit {
   const upright = width < 600, low = !upright && height < 500, box = upright ? UPRIGHT : CORNER
   // What stands beside or below the picture and must be on the screen with it.
-  const wide = width - 28 - (low ? 300 : 0), high = height - 28 - 60 - (low ? 0 : upright ? 122 : 196)
+  const wide = width - 28 - (low ? 285 : 0), high = height - 28 - (low ? 24 : upright ? 191 : 256)
   return { upright, unit: Math.max(1, Math.floor(Math.min(wide / box.w, high / box.h) * dpr + 1e-6)) / dpr }
 }
 

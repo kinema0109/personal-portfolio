@@ -62,8 +62,8 @@ const BUTTONS = 64
 const BOX = 62
 /** Below the panel, as in house.css. */
 const MARGIN = 8
-/** The height the panel may take. */
-export const panelRoom = ({ height, scale }: Size, xray: boolean) => Math.max(150, height - (STAGE.bottom - STAGE.top) * scale - BUTTONS - MARGIN - (xray ? BOX : 0))
+/** The height the panel may take. On an upright phone never less than its title, a row of requests and an answer of 80 px need. */
+export const panelRoom = ({ width, height, scale }: Size, xray: boolean) => Math.max(width < 600 ? 208 : 150, height - (STAGE.bottom - STAGE.top) * scale - BUTTONS - MARGIN - (xray ? BOX : 0))
 /** Moves the camera so that what matters lies above the panel, whose upper edge is at `edge` CSS px: the robot at work, or Thọ while he walks for it. */
 export function abovePanel({ x, y }: { x: number; y: number }, { w, scale }: Size, edge: number, he: boolean, xray: boolean) {
   if (he) return { x, y: Math.max(y, STOREY + FLOOR + 8 - edge / scale) }

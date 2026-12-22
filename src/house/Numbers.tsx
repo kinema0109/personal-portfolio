@@ -18,7 +18,7 @@ export function Numbers({ last, drawing, rooms, fps, boxes }: { last: Entry | un
     <div className="house-numbers" ref={boxes}>
       <p><i />{last ? <>{last.call}{last.line && <b>{last.short}, {last.time}</b>}</> : 'no call yet'}</p>
       <p><i />{build.commit ? <>build {build.commit}<b>{buildDay}</b></> : <>build <b className="is-inline">{buildDay}</b></>}</p>
-      <p><i />{drawing ? <>your drawing: <b className="is-inline is-guess">{drawing}</b></> : 'no drawing yet'}</p>
+      <p><i />{drawing ? <>last drawing: <b className="is-inline is-guess">{drawing}</b></> : 'no drawing yet'}</p>
       <p><i /><b className="is-inline">{rooms} of {PLACES.length}</b> rooms loaded</p>
       <p><i />page <b className="is-inline" ref={fps} /></p>
     </div>

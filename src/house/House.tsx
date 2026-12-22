@@ -85,7 +85,7 @@ export function House() {
   const sent = useRef(false)
 
   // The title is the house's own; the site's language provider puts the site's there first.
-  useEffect(() => { void loadArt().then((a) => { document.title = 'A house to walk around (trial)'; setArt(a) }) }, [])
+  useEffect(() => { void loadArt().then((a) => { document.title = 'A house to walk around'; setArt(a) }) }, [])
   useEffect(() => {
     const on = () => { handled.current = true }, kinds = ['keydown', 'pointerdown', 'focusin', 'click'] as const
     for (const kind of kinds) window.addEventListener(kind, on, true)
@@ -394,7 +394,7 @@ export function House() {
           <span className="for-touch">Tap the floor to walk, tap a thing to use it</span>
         </p>
       </div>
-      {asking && <RobotPanel panelRef={panel} log={log} room={panelRoom(size, xray)} onAsk={request} onOpen={(p) => openPage(p, inPanel())} onClose={() => closePanel(true)} />}
+      {asking && <RobotPanel panelRef={panel} log={log} room={panelRoom(size, xray)} upright={size.width < 600} onAsk={request} onOpen={(p) => openPage(p, inPanel())} onClose={() => closePanel(true)} />}
       {page && (page.kind === 'gallery' ? <GalleryPanel start={page.picture} onClose={() => setPage(null)} />
         : page.kind === 'seer' ? Seer.current && <Seer.current onClose={(guess) => { if (guess) setDrawing(guess); setPage(null) }} />
         : <Paper start={page} onClose={() => setPage(null)} />)}

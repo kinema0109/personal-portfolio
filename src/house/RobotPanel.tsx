@@ -4,11 +4,16 @@ import { useLocale } from '../i18n/LocaleProvider'
 import type { Page } from './pages.ts'
 import { REQUESTS, type Entry, type Result } from './robot.ts'
 
+/** CSS px the panel needs on an upright phone for all it has with an answer of 80 px, and without an answer. */
+const ALL = 360, BARE = 276
+
 /** The robot's requests and its log, along the bottom of the screen like the home page's dialogue box. No modal: the visitor's own next step closes it. */
-export function RobotPanel({ log, room, panelRef, onAsk, onOpen, onClose }: {
+export function RobotPanel({ log, room, upright, panelRef, onAsk, onOpen, onClose }: {
   log: readonly Entry[]
   /** The height it may take without covering the robot or the cabinet, in CSS px. */
   room: number
+  /** On a phone held upright. */
+  upright: boolean
   panelRef: RefObject<HTMLElement | null>
   onAsk: (request: number) => void
   onOpen: (page: Page) => void
@@ -17,6 +22,10 @@ export function RobotPanel({ log, room, panelRef, onAsk, onOpen, onClose }: {
   const { text } = useLocale().content
   const calls = useRef<HTMLDivElement>(null)
   const first = useRef<HTMLButtonElement>(null)
+  const asks = useRef<HTMLUListElement>(null)
+  const asked = useRef(0)
+  // With too little room for everything: before the first answer no empty box, after it the requests in one row and no note.
+  const tight = upright && room < ALL, bare = tight && log.length === 0, row = tight && (!bare || room < BARE)
   useEffect(() => { first.current?.focus({ preventScroll: true }) }, [])
   // The newest call in view: its end, or its beginning if it is longer than the log.
   useEffect(() => {
@@ -24,17 +33,23 @@ export function RobotPanel({ log, room, panelRef, onAsk, onOpen, onClose }: {
     if (!box || !(last instanceof HTMLElement)) return
     box.scrollTop = Math.min(last.offsetTop, box.scrollHeight - box.clientHeight)
   }, [log])
+  // The one just asked at the left of the row, the next cut by its edge.
+  useEffect(() => {
+    const list = asks.current, own = list?.children[asked.current]
+    if (row && list && own instanceof HTMLElement) list.scrollLeft = own.offsetLeft - list.offsetLeft - 4
+  }, [log, row])
   return (
-    <section ref={panelRef} className="dialogue robot-panel" aria-labelledby="robot-title" style={{ maxHeight: room }}>
+    <section ref={panelRef} className={`dialogue robot-panel${bare ? ' is-bare' : ''}${row ? ' is-row' : ''}`} aria-labelledby="robot-title" style={{ maxHeight: room, height: row ? room : undefined }}>
       <h2 id="robot-title" className="speaker">Ask the robot</h2>
       <button type="button" className="btn house-close" onClick={onClose}>{text.ui.gallery.close}</button>
-      <ul className="robot-asks">
+      {/* Browsers leave a request that is cut by the row's edge where it is when Tab reaches it. */}
+      <ul ref={asks} className="robot-asks" onFocus={(e) => { if (row) e.target.scrollIntoView({ block: 'nearest', inline: 'nearest' }) }}>
         {REQUESTS.map(({ label }, i) => (
-          <li key={label}><button ref={i === 0 ? first : undefined} type="button" className="choice" data-ask={i} onClick={() => onAsk(i)}><span className="choice-label">{label}</span></button></li>
+          <li key={label}><button ref={i === 0 ? first : undefined} type="button" className="choice" data-ask={i} onClick={() => { asked.current = i; onAsk(i) }}><span className="choice-label">{label}</span></button></li>
         ))}
       </ul>
       {/* With a tab stop, so the keys can scroll it. */}
-      <div ref={calls} className="robot-log" role="log" aria-labelledby="robot-title" tabIndex={0}>
+      <div ref={calls} className="robot-log" role="log" aria-labelledby="robot-title" tabIndex={bare ? -1 : 0}>
         {log.map(({ id, call, line, time, result }) => (
           <div key={id} className="robot-call">
             <p><code>{call}</code></p>

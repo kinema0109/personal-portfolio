@@ -56,6 +56,14 @@
 .robot-skills b { color: var(--sk-text); }
 .robot-note { margin: 0; font-size: 0.85rem; line-height: 1.35; color: var(--sk-text-dim); }
 .robot-panel :is(button, a, .robot-log):focus-visible { outline: 2px solid var(--sk-accent); outline-offset: 2px; }
+/* An upright phone with too little room for all of it (RobotPanel.tsx): no empty box before the first answer, then the requests in one row to swipe. */
+.robot-panel.is-bare { height: auto; grid-template-rows: auto auto auto; }
+.is-row > .robot-log { padding: 3px 8px; }
+.is-bare > .robot-log { position: absolute; width: 1px; height: 1px; padding: 0; border: 0; overflow: hidden; clip-path: inset(50%); }
+.robot-panel.is-row { grid-template-rows: auto auto minmax(0, 1fr); }
+.is-row:not(.is-bare) > .robot-note { display: none; }
+.is-row > .robot-asks { display: flex; margin: -4px; padding: 4px; overflow-x: auto; scroll-padding: 4px; scrollbar-width: none; touch-action: pan-x; }
+.is-row > .robot-asks li { flex: 0 0 62%; }
 @media (min-width: 600px) { .robot-panel { height: 340px; } .robot-asks { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (min-width: 800px) {
   .robot-panel { grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr) minmax(0, 1.3fr) auto; height: 262px; }

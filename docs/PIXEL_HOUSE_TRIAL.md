@@ -22,10 +22,10 @@ six have their pictures in `tests/fixtures/house-<room>.png`, and the page shows
   `node --test "tests/seer-*.test.ts"`: see "The Seer guesses".
   `node --test tests/looks.test.ts`: every thing answers and gets a rim, every sprite named exists, whole pixels, and nothing moves with reduced motion.
 - `node scripts/house/foot-drift.mjs`: from the drawn pixels, how far the planted shoe drifts on the floor (limit 1) and is off its tread (limit 2).
-- `node scripts/verify-house.mjs [URL] [WORDS]`: the real page by keys and by tap at 1440, 768 and 390 px, with and without reduced motion: every room and back, the
+- `node scripts/verify-house.mjs [URL] [WORDS]`: the real page by keys and by tap at 1440 x 900, 768 x 1024 and 390 x 664 (an iPhone 14 with Safari's bars), with and without reduced motion: every room and back, the
   stairs, every thing and what it opens, the robot's requests, the X-ray, the Seer's panel; then the frame rate with a CPU slowed 6 times. WORDS runs only the parts whose name holds them:
   `walks` is all but the frame rate, `frames` the frame rate alone, `library` one room, `seer` his panel. The walks run two at a time on a fast clock and paint nothing, about seven minutes in all; one walk, the
-  Seer's panel and the frame rate run as a visitor sees them. Measure the frame rate alone and on the built page (`npx vite preview`), never on the dev server.
+  Seer's panel and the frame rate run as a visitor sees them. The two panels are also checked at 375 x 548 and 390 x 844, the Seer's at seven more sizes. Measure the frame rate alone and on the built page (`npx vite preview`), never on the dev server.
 
 The browser checks need `npm install --no-save --package-lock=false playwright`. The Python scripts need Pillow and numpy, and `node` for the plan.
 
@@ -96,6 +96,8 @@ and 25 wide. The whole house is 564 rows.
 - **Camera.** One storey fills 1440 x 900 at 3 device pixels a unit and 1920 x 1080 at 4. The page opens on the whole workshop where the screen can hold it, and
   follows him once he walks. It ends on the right with the outer edge of the last post (world x 1580). With reduced motion it cuts between fixed views that overlap
   by 96 units, so what he stands at is in view with him. While the robot's panel is open, robot and cabinet stay in view above it.
+- **The robot's panel on an upright phone.** Below 360 px of room (`panelRoom`) it shows the requests and the note without an empty answer box; with the first answer the requests become one row to
+  swipe, the note leaves, and the answer has the rest, never less than 80 px.
 - **Whole house** (button, Z): world x 260 to 1592 and both floors, always. A unit is a whole number of device pixels where that fills the screen to 85 %;
   elsewhere the canvas is drawn at the next whole number up and shrunk smoothly. Below 0.75 CSS px a unit it is a map: no buttons over the things,
   a tap on a room sends him there and brings the near view back.
@@ -191,8 +193,10 @@ of the data set for everyone who does not want to. A small neural network does i
 | `net.ts`, `drawings.json` | The weights, written by `scripts/house/seer/export_net.py`; the sixty drawings |
 | `back.png`, `sprites.png`, `sprites.json` | Written by `export_seer.py`, four poses from his approved grid |
 
+**On low screens.** Upright below 780 px and sideways, the hint and the twenty words stand in the place of the bars until his first guess, and again after `Clear the sheet`; that place has one height, so the buttons stay where they are.
+
 **Loaded when he is asked.** All of that is a file of its own (56 KB packed) that the page fetches when the panel opens for the first time; until it is there the house goes on, and without a connection nothing opens. Behind the panel
-the house waits, as behind every page. **In the X-ray** the box at his feet says `no drawing yet`, then his last leading word and its per cent, e.g. `your drawing: cat 71%`, also after `Draw one for me`. It is one of the numbers in `Numbers.tsx`, so
+the house waits, as behind every page. **In the X-ray** the box at his feet says `no drawing yet`, then his last leading word and its per cent, e.g. `last drawing: cat 71%`, also after `Draw one for me`. It is one of the numbers in `Numbers.tsx`, so
 the game's boxes keep clear of it; on a phone it has two lines.
 
 **How good he is.** Of 27,940 drawings he had never seen, 95.8 % right at once and 99.1 % among his first three; with half of the ink 79 %. The per cent he shows mean what they say to within 5 points. `scripts/house/seer/RESULTS.md` has every
@@ -256,7 +260,7 @@ newcomer's first draw is among hall, study and garden, without the hall if he is
 - Hall, gallery and garden have lamps that cannot be switched and give him no lit edge.
 - From the garden to the library he runs about 17 seconds: on a way longer than 100 units, or with an arrow held for 0.7 s, he runs.
 - The small game: her rules are tested against made-up visitors, not real ones. A phone held upright shows 167 units of the house, so there she is out of sight sooner than on a wide screen.
-- The numbers under the machines give way to the robot's panel; only the robot keeps its own then.
+- The numbers under the machines give way to the robot's panel; only the robot keeps its own then, and on a phone as low as 375 x 548 that has no room either.
 - The Seer knows twenty words and has no "none of these": whatever is drawn, he names one of them. His weakest is the mouse (80 %), for the data set mixes animals and computer mice under that word.
 - With reduced motion some phones show the Seer without his feet from the place where he is used; then his number is missing until Thọ goes on to the right.
 - `find_thing` finds the first of several things with one name: four rooms have a "Lamp".

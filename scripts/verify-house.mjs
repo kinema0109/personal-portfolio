@@ -1,5 +1,5 @@
 /**
- * Walks through the whole house (house.html) by keyboard and by tap at 1440, 768 and 390 px, with and without reduced
+ * Walks through the whole house (house.html) by keyboard and by tap at 1440, 768 and 390 px (what a browser leaves of a phone's screen), with and without reduced
  * motion: into every room and back, up and down the stairs, a change of mind in the middle of them, every thing used, also from
  * the steps of the stairs, and what it opens closed again. Then the robot's requests, every page a dialog can show, the X-ray, the Tab order, the view of the
  * whole house at six sizes, the Seer's panel, whole rounds of the small game, and the frame rate with a slowed CPU.
@@ -21,7 +21,9 @@ import { REQUESTS } from '../src/house/robot.ts'
 import { SPOTS } from '../src/house/world.ts'
 
 const url = process.argv[2] ?? 'http://localhost:5179/house.html'
-const SIZES = [[1440, 900, 1, false], [768, 1024, 2, true], [390, 844, 3, true]]
+// The phone is an iPhone 14 with the browser's own bars. MORE: the smallest screen the panels are made for, and the same phone without the bars.
+const SIZES = [[1440, 900, 1, false], [768, 1024, 2, true], [390, 664, 3, true]], MORE = [[375, 548, 2, true], [390, 844, 3, true]]
+const called = ([w, h]) => (MORE.some((m) => m[0] === w && m[1] === h) ? `${w}x${h}` : `${w}`)
 const middle = (id) => { const p = PLACES.find((q) => q.id === id); return { x: p.x + p.w / 2, lane: p.lane } }
 const browser = await chromium.launch({ channel: 'msedge', headless: true })
 const check = (ok, message) => { if (!ok) throw Error(message) }
@@ -328,6 +330,8 @@ async function byTab(size, extra, name) {
     await page.keyboard.press('Enter')
     await used(page, id)
     await opened(page, name, s, () => page.keyboard.press('Escape'))
+    // While he is still at it the view is his, not that of the thing in focus.
+    await until(page, () => window.__house.world.mode === 'stand')
   }
   await finish(page, name, true)
 }
@@ -355,14 +359,38 @@ async function wholeHouse(size, extra, name) {
   await finish(page, `${name}, ${px.toFixed(2)} px a unit${v.map ? ', map' : ''}`)
 }
 
+/** The robot's panel: it lies on the screen, its parts in it and none over another; an answer has at least 80 px, and call and result are seen in it. */
+async function panelIsWhole(page, size, name) {
+  const p = await page.evaluate(() => {
+    const at = (e) => { const { left: l, top: t, right: r, bottom: b } = e.getBoundingClientRect(); return { l, t, r, b, what: String(e.className) } }
+    const panel = document.querySelector('.robot-panel'), log = panel.querySelector('.robot-log'), last = log.lastElementChild, row = panel.querySelector('.robot-asks')
+    return {
+      panel: at(panel), log: at(log), row: at(row), parts: [...panel.children].map(at).filter((q) => q.r - q.l > 2 && q.b - q.t > 0), answered: !!last,
+      seen: last ? [last.querySelector('p'), last.querySelector('.robot-line > *')].filter(Boolean).map(at) : [],
+      asks: [...row.querySelectorAll('button')].map(at), slides: row.scrollWidth > row.clientWidth + 1,
+    }
+  })
+  const inside = (a, b) => a.l >= b.l - 1 && a.r <= b.r + 1 && a.t >= b.t - 1 && a.b <= b.b + 1, high = Math.round(p.log.b - p.log.t)
+  check(inside(p.panel, { l: 0, t: 0, r: size[0], b: size[1] }), `${name}: the panel leaves the screen, ${JSON.stringify(p.panel)}`)
+  for (const [i, a] of p.parts.entries()) {
+    check(inside(a, p.panel), `${name}: ${a.what} leaves the panel, ${JSON.stringify([a, p.panel])}`)
+    for (const b of p.parts.slice(i + 1)) check(a.r <= b.l + 1 || b.r <= a.l + 1 || a.b <= b.t + 1 || b.b <= a.t + 1, `${name}: ${a.what} lies over ${b.what}`)
+  }
+  check(p.answered ? high >= 80 : high < 2 || high >= 80, `${name}: ${high} px for ${p.answered ? 'the answer' : 'an empty box'}`)
+  for (const s of p.seen) check(inside(s, p.log), `${name}: call or result is cut, ${JSON.stringify([s, p.log])}`)
+  check(p.asks.every((a) => a.b - a.t >= 43.9), `${name}: a request is lower than a finger`)
+  return p
+}
 /** Every request of the robot: its lines, its result, and the robot and the cabinet in view all the time. */
-async function requests(size, extra, name) {
+async function requests(size, extra, name, blue = false) {
   const page = await open(size, extra)
+  if (blue) await page.keyboard.press('x')
   const probe = SPOTS.find((s) => s.id === 'probe')
   await hold(page, probe.at)
   await page.keyboard.press('Enter')
   await until(page, () => document.activeElement?.dataset?.ask === '0')
   await page.waitForTimeout(500)
+  await panelIsWhole(page, size, `${name}, before the first`)
   for (const [i, { label, then, first }] of REQUESTS.entries()) {
     const n = await page.evaluate(() => window.__house.talk.log.at(-1)?.id ?? 0)
     if (size[3]) await page.locator(`[data-ask="${i}"]`).tap()
@@ -385,6 +413,15 @@ async function requests(size, extra, name) {
     check(want.every((q) => text.includes(q) || then) && /ms/.test(text), `${name}: "${label}" says ${text}`)
     const log = await page.evaluate(() => { const l = document.querySelector('.robot-log'), r = l.getBoundingClientRect(), c = l.lastElementChild.getBoundingClientRect(); return { newest: c.top >= r.top - 1 && c.top < r.bottom - 10, wide: l.scrollWidth <= l.clientWidth, note: document.querySelector('.robot-note').getBoundingClientRect().bottom <= innerHeight } })
     check(log.newest && log.wide && log.note, `${name}: "${label}" ${JSON.stringify(log)}`)
+    const p = await panelIsWhole(page, size, `${name}, "${label}"`), own = p.asks[i]
+    // In one row the one just asked is whole, and the edge cuts another, so that one sees there are more.
+    if (p.slides) check(own.l >= p.row.l - 1 && own.r <= p.row.r + 1 && p.asks.some((a) => (a.l < p.row.l - 9 && a.r > p.row.l + 9) || (a.l < p.row.r - 9 && a.r > p.row.r + 9)), `${name}: "${label}" does not stand well in its row`)
+  }
+  await page.locator('[data-ask="0"]').focus()
+  for (let i = 0; i < REQUESTS.length; i++) {
+    const at = await page.evaluate(() => { const e = document.activeElement, r = e.getBoundingClientRect(), row = document.querySelector('.robot-asks').getBoundingClientRect(); return { ask: e.dataset.ask, seen: r.left >= row.left - 1 && r.right <= row.right + 1 } })
+    check(at.ask === String(i) && at.seen, `${name}: Tab does not reach request ${i}, ${JSON.stringify(at)}`)
+    await page.keyboard.press('Tab')
   }
   // His own next step closes the panel; Escape would have given the focus back.
   await page.keyboard.press('ArrowRight')
@@ -499,7 +536,8 @@ const watchGame = (page) => page.evaluate(() => {
     if (sign && words && getComputedStyle(sign).visibility === 'visible') { const o = rect(sign), q = rect(words); if (o.r > q.l && q.r > o.l && o.b > q.t && q.b > o.t) now = `"${o.text}" lies under "${q.text}"` }
     if (window.__house.game()?.phase !== 'hidden' && document.querySelector('.house-odds p')) now = 'odds while she does not hide'
     if (w.xray) {
-      const seen = [...document.querySelectorAll('.house-odds p, .house-numbers p, .house-label, .house-line:not(.is-quiet)')].filter((p) => getComputedStyle(p).visibility === 'visible').map((p) => ({ ...rect(p), odds: !!p.closest('.house-odds') }))
+      // The Seer's bubble is in his dialog, which covers all of these.
+      const seen = [...document.querySelectorAll('.house-odds p, .house-numbers p, .house-label, .house-line:not(.is-quiet, .seer-says)')].filter((p) => getComputedStyle(p).visibility === 'visible').map((p) => ({ ...rect(p), odds: !!p.closest('.house-odds') }))
       for (const a of seen.filter((q) => q.odds)) {
         m.boxes++
         if (a.l < 0 || a.t < 0 || a.r > innerWidth || a.b > innerHeight) now = `"${a.text}" leaves the screen`
@@ -550,7 +588,9 @@ async function catchHer(page, size, how, name) {
       const p = await page.evaluate(([to, row]) => { const h = window.__house, c = h.cam(); return { x: Math.max(16, Math.min(innerWidth - 16, (to - c.x) * h.scale)), y: Math.min(innerHeight - 8, (row - c.y) * h.scale) } }, [x, top(s.lane) + FLOOR + 9])
       await tap(p)
     }
-    await until(page, (n) => window.__house.game().found > n || (!window.__house.world.goal && window.__house.world.mode === 'stand'), found)
+    await until(page, (n) => window.__house.game().found > n || document.querySelector('dialog[open]') || (!window.__house.world.goal && window.__house.world.mode === 'stand'), found)
+    // She left in the moment of the tap, and it opened what stands behind her.
+    if (await page.locator('dialog[open]').count()) { await page.keyboard.press('Escape'); await page.waitForFunction(() => !document.querySelector('dialog')) }
     await page.waitForTimeout(60)
   }
   await until(page, () => document.querySelector('.house-line').textContent)
@@ -699,6 +739,38 @@ async function drawIt(page, touch, strokes, pause = 8) {
   }
 }
 const DRAWINGS = JSON.parse(readFileSync(new URL('./house/seer/page-200.json', import.meta.url), 'utf8'))
+/** What stands in the Seer's panel, and whether it is all on the screen without scrolling: the words while the sheet is empty, the bars after the first guess. Returns where the buttons are. */
+async function seerIsWhole(page, name, empty) {
+  const p = await page.evaluate((e) => {
+    const at = (s) => { const { left: l, top: t, right: r, bottom: b } = document.querySelector(s).getBoundingClientRect(); return { l, t, r, b } }, d = document.querySelector('.seer-dialog')
+    const parts = ['#seer-title', '.seer-picture', '.seer-sheet', '.seer-says', '.seer-do button:first-child', '.seer-do button:last-child', ...(e ? ['.seer-ask p', '.seer-words'] : ['.seer-bars'])].map((s) => [s, at(s)])
+    return { parts, box: at('.seer-dialog'), top: d.scrollTop, bars: getComputedStyle(document.querySelector('.seer-bars')).visibility, w: innerWidth, h: innerHeight }
+  }, empty)
+  const over = (a, b) => a.r > b.l + 1 && b.r > a.l + 1 && a.b > b.t + 1 && b.b > a.t + 1, all = Object.fromEntries(p.parts)
+  check(p.top === 0 && p.bars === (empty ? 'hidden' : 'visible'), `${name}: scrolled to ${p.top}, the bars are ${p.bars}`)
+  for (const [s, r] of p.parts) check(r.l >= Math.max(0, p.box.l) - 1 && r.r <= Math.min(p.w, p.box.r) + 1 && r.t >= Math.max(0, p.box.t) - 1 && r.b <= Math.min(p.h, p.box.b) + 1, `${name}: ${s} is not on the screen, ${JSON.stringify([r, p.box])}`)
+  for (const [i, [s, a]] of p.parts.entries()) for (const [z, b] of p.parts.slice(i + 1)) if (![s, z].includes('.seer-picture')) check(!over(a, b), `${name}: ${s} lies over ${z}`)
+  const sheet = all['.seer-sheet'].r - all['.seer-sheet'].l
+  check(sheet >= 143.9, `${name}: the sheet is ${sheet} px wide`)
+  return JSON.stringify([all['.seer-do button:first-child'], all['.seer-do button:last-child']])
+}
+/** One page through the sizes phones have, upright and sideways: empty, with a guess, and empty again. */
+async function seerSizes(name) {
+  const page = await open([390, 664, 3, true], {}, false)
+  await page.evaluate(() => { window.__house.world.open = 'seer' }); await page.waitForSelector('dialog[open] .seer-sheet')
+  for (const [width, height] of [[390, 664], [375, 667], [375, 548], [360, 612], [430, 740], [390, 844], [750, 340], [667, 320], [844, 390]]) {
+    await page.setViewportSize({ width, height }); await page.waitForTimeout(250)
+    const at = `${name}, ${width} x ${height}`, before = await seerIsWhole(page, at, true)
+    await drawIt(page, true, DRAWINGS.find((d) => d.word === 'mouse').strokes, 0)
+    await until(page, () => document.querySelector('.seer-dialog [role=status]').textContent !== '')
+    check((await seerIsWhole(page, `${at}, drawn on`, false)) === before, `${at}: the buttons have moved`)
+    await page.evaluate(() => document.querySelector('.seer-do button').click())
+    await until(page, () => document.querySelector('.seer-says').textContent.startsWith('If it smears') && document.querySelector('.seer-dialog [role=status]').textContent === '')
+  }
+  await page.keyboard.press('Escape')
+  await page.waitForFunction(() => !document.querySelector('dialog'))
+  await finish(page, name, true)
+}
 /** The Seer's panel at the real pace: loaded only now, drawn on, cleared, drawn for the visitor; then his box in the X-ray beside those of the game. */
 async function seer(size, extra, how, name) {
   const page = await open(size, extra, false, 1), touch = size[3]
@@ -730,8 +802,7 @@ async function seer(size, extra, how, name) {
   await page.waitForTimeout(400)
   const says = () => page.locator('.seer-says').textContent(), heard = () => page.locator('.seer-dialog [role=status]').textContent()
   check((await says()) === 'If it smears, the brush betrayed me.' && (await ink()) === 0, `${name}: he begins with ${await says()}`)
-  const inView = await page.evaluate(() => ['.seer-sheet', '.seer-says', '.seer-bars'].every((s) => { const r = document.querySelector(s).getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight }))
-  check(inView, `${name}: sheet, words and bars are not on the screen together`)
+  const buttons = await seerIsWhole(page, name, true)
   // The longest word makes the longest box.
   const { word, strokes } = DRAWINGS.find((d) => d.word === 'eyeglasses')
   await drawIt(page, touch, strokes)
@@ -739,6 +810,7 @@ async function seer(size, extra, how, name) {
   check(/^eyeglasses \d\d%$/.test(await heard()) && (await says()).startsWith('Eyeglasses.') && (await ink()) > 60, `${name}: ${await heard()}, ${await says()}`)
   check(await page.evaluate(() => scrollY === 0 && document.querySelector('dialog').scrollTop === 0), `${name}: the page scrolled under the hand`)
   const guess = await heard()
+  check((await seerIsWhole(page, `${name}, drawn on`, false)) === buttons, `${name}: the buttons have moved`)
   await press('Clear the sheet')
   await until(page, () => document.querySelector('.seer-says').textContent.startsWith('If it smears'))
   check((await ink()) === 0, `${name}: the sheet is not clean`)
@@ -758,7 +830,7 @@ async function seer(size, extra, how, name) {
   await page.waitForFunction(() => !document.querySelector('dialog'))
   check((await page.evaluate(() => document.activeElement?.dataset?.thing)) === 'seer', `${name}: the focus did not come back to him`)
   await page.waitForTimeout(100)
-  check((await box()) === `your drawing: ${guess}`, `${name}: the X-ray says ${await box()} after ${guess}`)
+  check((await box()) === `last drawing: ${guess}`, `${name}: the X-ray says ${await box()} after ${guess}`)
   // His box with the game's two in this room, wherever he stands; watchGame looks at every frame.
   const together = new Set()
   for (const x of [440, 338, 260, 200, 120, 60, 20]) {
@@ -793,10 +865,12 @@ const ONLY = process.argv[3] ?? ''
 const jobs = [
   ['keys 1440 real pace near', () => byKeys(SIZES[0], {}, '1440 real pace', 'near', false)],
   ...SIZES.flatMap((s) => [{}, calm].flatMap((e) => [...Object.keys(WAY), ...Object.keys(THINGS)].flatMap((part) => [['keys', byKeys], ['tap', byTap]].map(([how, go]) => { const n = `${s[0]}${e === calm ? ' reduced motion' : ''}`; return [`${how} ${n} ${part}`, () => go(s, e, n, part)] })))),
-  ...[SIZES[0], [1920, 1080, 1, false], [1440, 900, 2, false], ...SIZES.slice(1), [844, 390, 3, true]].map((s) => { const n = `whole house ${s[0]}@${s[2]}`; return [n, () => wholeHouse(s, {}, n)] }),
+  ...[SIZES[0], [1920, 1080, 1, false], [1440, 900, 2, false], ...SIZES.slice(1), [750, 340, 3, true]].map((s) => { const n = `whole house ${s[0]}@${s[2]}`; return [n, () => wholeHouse(s, {}, n)] }),
   ...SIZES.flatMap((s) => [{}, calm].map((e) => { const n = `requests ${s[0]}${e === calm ? ' reduced motion' : ''}`; return [n, () => requests(s, e, n)] })),
+  ...MORE.map((s) => [`requests ${called(s)}`, () => requests(s, {}, `requests ${called(s)}`)]), ...[SIZES[2], MORE[0]].map((s) => [`requests x-ray ${called(s)}`, () => requests(s, {}, `requests x-ray ${called(s)}`, true)]),
   ...SIZES.flatMap((s) => [[`pages ${s[0]}`, () => pages(s, {}, `pages ${s[0]}`)], [`x-ray ${s[0]}`, () => xray(s, {}, `x-ray ${s[0]}`)]]),
-  ...[[SIZES[0], {}, 'keys'], [SIZES[0], {}, 'mouse'], [SIZES[1], {}, 'touch'], [SIZES[2], {}, 'touch'], [SIZES[2], calm, 'keys']].map(([s, e, how]) => { const n = `seer ${how} ${s[0]}${e === calm ? ' reduced motion' : ''}`; return [n, () => seer(s, e, how, n)] }),
+  ['seer sizes 390', () => seerSizes('seer sizes 390')],
+  ...[[SIZES[0], {}, 'keys'], [SIZES[0], {}, 'mouse'], ...[...SIZES.slice(1), ...MORE].map((s) => [s, {}, 'touch']), [SIZES[2], calm, 'keys']].map(([s, e, how]) => { const n = `seer ${how} ${called(s)}${e === calm ? ' reduced motion' : ''}`; return [n, () => seer(s, e, how, n)] }),
   ['seer offline 1440', () => noSeer(SIZES[0], 'seer offline 1440')],
   ['x-ray 390 reduced motion', () => xray(SIZES[2], calm, 'x-ray 390 reduced motion')],
   ...SIZES.flatMap((s, i) => [{}, calm].flatMap((e, j) => ['keys', 'tap'].map((how) => { const n = `game ${how} ${s[0]}${e === calm ? ' reduced motion' : ''}`; return [n, () => play(s, e, how, n, 1 + i * 2 + j)] }))),

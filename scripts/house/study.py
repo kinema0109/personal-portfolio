@@ -89,12 +89,13 @@ def next_line(q, n, cursor=True):
     """the line that is typed when he uses the laptop, `n` units of it so far, and the cursor behind it instead of behind the line above"""
     cursor_off(q); raw(q, 248, 165, 247 + n, 165, 'cream')
     if cursor: raw(q, 250 + n, 164, 251 + n, 165, 'cream')
-def chair(q):
-    """the swivel chair without him in it, seen from behind. Base from the home page (one tone lighter: it stands on the rug); back, seat and arms are new, he hides them there"""
+def chair(q, on):
+    """the swivel chair without him in it, seen from behind. Base from the home page (one tone lighter: it stands on the rug); back, seat and arms are new, he hides them there. It stands under the lamp: its top edges take two steps of light, like the frames"""
+    top = '#%02x%02x%02x' % lit(q.c('sill'), 2) if on else 'sill'
     q.z = FIX; r = q.r; put(q, 'chair_base', DESK, swap=[('#333a4d', '#4a5269'), ('#454c63', '#626b85'), ('#2b3040', '#3d4459'), ('#3a4157', '#565e77'), ('#1e2230', '#2c3146')])
-    for x in (191, 231): r(x, 171, x + 6, 172, 'sill'); r(x + 2, 173, x + 3, 184, '#2c3146')
-    r(196, 183, 232, 188, 'frame'); r(196, 183, 232, 183, 'sill'); r(196, 188, 232, 188, 'floor'); r(211, 178, 217, 184, '#2c3146')
-    r(201, 148, 227, 177, 'frame'); r(203, 146, 225, 179, 'frame'); r(203, 146, 225, 147, 'sill'); r(201, 148, 202, 176, 'sill'); r(205, 151, 223, 172, '#333e5a')
+    for x in (191, 231): r(x, 171, x + 6, 172, 'sill'); r(x, 171, x + 6, 171, top); r(x + 2, 173, x + 3, 184, '#2c3146')
+    r(196, 183, 232, 188, 'frame'); r(196, 183, 232, 183, top); r(196, 188, 232, 188, 'floor'); r(211, 178, 217, 184, '#2c3146')
+    r(201, 148, 227, 177, 'frame'); r(203, 146, 225, 179, 'frame'); r(203, 146, 225, 147, top); r(201, 148, 202, 176, 'sill'); r(205, 151, 223, 172, '#333e5a')
     for y in (156, 161, 166): r(206, y, 222, y, 'wall')
 def cabinet(q):
     """its middle bay has a light of its own, which stays on without the lamp"""
@@ -126,7 +127,7 @@ def _room(on, out=0):
     q = Pic(W); frame(q, AT); rug(q); on_wall(q); window_side(q); desk(q, out); cabinet(q); doorway(q)
     compose(q, [LAMP] if on else [], shade=mask(W, *SHADES, *FRAMES), dark=mask(W, (134, 175, 330, 299)), tops=[(134, 329, 171, 174, 42, [])], bodies=[(214, 34, 22, 8)] if on else [], moon=(56, 215), glow=(PYLON[0] + 7, PYLON[1] + 10), dark_room=not on)
     if on: frames_in_light(q)
-    on_desk(q); pylon(q, *PYLON); chair(q); lamp(q, on); return q
+    on_desk(q); pylon(q, *PYLON); chair(q, on); lamp(q, on); return q
 def back(on=True): return again(_room(on))
 FACE, CAP = (61, 165), (92, 192)                     # where the two suns come out
 part = lambda name, dx: lambda q, on: put(q, name, dx)

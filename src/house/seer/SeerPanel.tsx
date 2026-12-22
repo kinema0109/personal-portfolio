@@ -191,7 +191,7 @@ export function SeerPanel({ onClose }: { onClose: (guess: string | null) => void
         <h2 id="seer-title" className="speaker">The Seer guesses</h2>
         <button type="button" className="btn house-close" onClick={close}>{text.ui.gallery.close}</button>
       </div>
-      <div className={`seer-body${size.upright ? ' is-upright' : ''}`} style={{ '--u': `${u}px` } as CSSProperties}>
+      <div className={`seer-body${size.upright ? ' is-upright' : ''}${view.bars.length ? '' : ' is-blank'}`} style={{ '--u': `${u}px` } as CSSProperties}>
         <div className="seer-picture" style={{ width: box.w * u, height: box.h * u }}>
           <canvas ref={scene} width={box.w} height={box.h} style={css(0, 0, box.w, box.h)} aria-hidden="true" />
           <canvas

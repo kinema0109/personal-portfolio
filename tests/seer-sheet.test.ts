@@ -7,8 +7,10 @@ test('a unit is a whole number of device pixels and the picture fits', () => {
   for (const [w, h, dpr] of [[1440, 900, 1], [1440, 900, 2], [768, 1024, 1], [768, 1024, 2], [390, 844, 3], [390, 664, 3], [360, 740, 2.625], [320, 568, 2], [844, 390, 3], [1920, 1080, 1.25]]) {
     const { upright, unit } = fit(w, h, dpr), box = upright ? UPRIGHT : CORNER
     assert.ok(Math.abs(unit * dpr - Math.round(unit * dpr)) < 1e-9)
-    assert.ok(box.w * unit <= w - 28 && box.h * unit <= h - 88, `${w} x ${h}`)
+    assert.ok(box.w * unit <= w - 28 && box.h * unit <= h - (h < 500 ? 52 : 88), `${w} x ${h}`)
   }
+  // What a browser's own bars leave of a phone's screen: the sheet's width in CSS px.
+  assert.deepEqual([[390, 664, 3], [375, 667, 2], [375, 548, 2], [360, 612, 3], [750, 340, 3]].map(([w, h, dpr]) => Math.round(fit(w, h, dpr).unit * SHEET.w)), [320, 336, 240, 288, 192])
 })
 
 test('ink has no gaps', () => {

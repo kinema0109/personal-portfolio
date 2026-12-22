@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { FLOOR, place, STAIRS, STOREY, WALK, WALLS, type Lane, type RoomId } from '../../src/house/layout.ts'
 import { fresh, seeded, type Notes } from '../../src/house/game/learn.ts'
-import { COLOURS, newGame, stepGame, tower, type Game, type View } from '../../src/house/game/game.ts'
+import { COLOURS, eyeX, newGame, stepGame, tower, type Game, type View } from '../../src/house/game/game.ts'
 import { show, type Item, type Pins } from '../../src/house/game/show.ts'
 import { climb, goUse, nearest, newWorld, rowOf, step, type World } from '../../src/house/world.ts'
 
@@ -28,18 +28,23 @@ export class Play {
   private was: (Item | null)[] = Array(11).fill(null)
   private spare: (Item | null)[] = Array(11).fill(null)
   waiting = false
+  /** The visitor has touched something, as in most tests; `false`: nobody is there. */
+  handled = true
+  private seen: View | null = null
   constructor(seed: number, notes: Notes = fresh(), calm = false) { this.w.calm = calm; this.g = newGame(notes, seeded(seed)) }
 
+  /** The page's camera without its easing. */
   view(): View {
-    const { w, h } = this.size
+    const { w, h } = this.size, { eye } = this.g
+    if (eye === 'held') return this.seen!
     if (w === WHOLE.w) return { x: Math.min(200, Math.max(0, Math.round(this.w.x) - 40)), y: -60, w, h }
-    return { x: Math.round(Math.max(0, Math.min(WALLS.right + 45 - w, this.w.x - w / 2))), y: Math.round(rowOf(this.w)) - FLOOR, w, h }
+    return { x: Math.round(Math.max(0, Math.min(WALLS.right - w, (eye === 'her' ? eyeX(this.g) : this.w.x) - w / 2))), y: Math.round(rowOf(this.w)) - FLOOR, w, h }
   }
   frame(push: -1 | 0 | 1 = 0) {
-    const { w, g } = this, x = w.x, lane = w.lane, view = this.view()
+    const { w, g } = this, x = w.x, lane = w.lane, view = this.seen = this.view()
     step(w, 16, push)
     const moved = w.x, before = g.phase
-    stepGame(g, w, view, this.waiting)
+    stepGame(g, w, view, this.waiting, this.handled)
     assert.equal(w.x, moved, 'the game moved him'); assert.ok(Math.abs(moved - x) <= 1.77)
     this.frames++
     const now = `${g.phase}${g.phase === 'hidden' ? ` ${g.place}` : ''}`
@@ -116,7 +121,8 @@ export class Play {
       goUse(w, 'sparkle'); this.run(900)
     }
   }
-  theft() { this.walk(place('workshop').x + 60, 'ground'); this.until(() => this.g.phase !== 'before') }
+  /** He walks towards the paint until she takes it. */
+  theft() { this.until(() => this.g.phase !== 'before', 1) }
   from(room: RoomId) { return place(room).x }
   to(room: RoomId) { return place(room).x + place(room).w }
   lane(room: RoomId) { return place(room).lane }

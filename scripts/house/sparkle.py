@@ -471,8 +471,8 @@ def plaque(k):
             x0, x1 = sorted((x + s * u, x + s * (u + w - 1))); r(x0, b + v + d - (y if i else 0), x1, b + v + h - 1 + d - (y if i else 0), red if i < 2 else dark)
     q.keep('plaque' + k)
 def book(k):
-    """a big red volume between the small ones; behind it the shelf's own dark back"""
-    q = Leaf(); r = q.r; out = k == 'Caught'; x, y = 204, 87; r(x, y, x + 16, y + 25, '#1b2321')
+    """a big red volume between the small ones, as wide as itself: the rim goes round it"""
+    q = Leaf(); r = q.r; out = k == 'Caught'; x, y = 204, 87; r(x, y, x + 13, y + 25, '#1b2321')
     if out: hair(q, x - 1, y + 1, hang(0, 0, 16, -3)); hair(q, x + 13, y + 1, hang(0, 0, 16, 3)); y -= 1
     r(x, y, x + 13, y + 25, '#a03338'); r(x + 13, y, x + 13, y + 25, '#6f2229'); r(x, y + 2, x + 12, y + 2, 'brass'); r(x, y + 22, x + 12, y + 22, 'brass'); r(x + 1, y + 6, x + 12, y + 17, 'cream')
     r(x + 1, y + 6, x + 12, y + 7, SHE['h']); r(x + 1, y + 8, x + 1, y + 10, SHE['h']); r(x + 12, y + 8, x + 12, y + 10, SHE['h']); q.art(x + 2, y + 9, features(LOOKS[k]), SHE)

@@ -17,8 +17,12 @@ type On = Lane | 'stairs'
 
 /** All times in ms. */
 export const T = {
+  /** Nobody touches anything for so long after the first picture: she comes by herself. */
+  alone: 2500,
   /** The theft: she looks over the pots, they jump one after another, she waits a moment. */
   peek: 700, next: 160, up: 300, wait: 250,
+  /** The first two when he has set off already: running, he is out of the held picture after a second. */
+  haste: { peek: 280, next: 100 },
   /** Down from a shelf or out of a disguise. */
   leap: 420,
   /** Caught: the disguise falls, her line; at home: she grins. */
@@ -51,6 +55,11 @@ const shop = place('workshop')
 export const SHELF: Point = { x: shop.x + 412, y: top('ground') + 86 }
 export const potHome = (i: number): Point => ({ x: shop.x + 389 + 11 * i, y: SHELF.y })
 export const figureHome = (i: number): Point => ({ x: shop.x + 145 + 16 * i, y: top('ground') + 112 })
+/** The whole paint shelf is on the screen, with room for her and five pots above it. */
+const shelfIn = (v: View) => v.x <= shop.x + 382 && v.x + v.w >= shop.x + 443 && v.y <= SHELF.y - 64 && v.y + v.h >= SHELF.y
+/** The camera with her has her a little right of its middle; a held picture is let go when he is this near to its edge. */
+const EYE = { ahead: 12, edge: 30 }
+export const eyeX = (g: Game) => g.her.x - EYE.ahead
 const SEER_X = SEER.box[0] + SEER.box[2] / 2
 
 /** A way in legs, each on one floor or on the stairs. */
@@ -120,6 +129,10 @@ export interface Game {
   trail: (Point & { d: number })[]
   /** When she took the pots: the Seer flinches. */
   flinch: number
+  /** During the theft the camera goes with her, or holds the picture he set off in; else (null) it is with him. */
+  eye: 'her' | 'held' | null
+  /** Her pace at the theft. */
+  pace: { peek: number; next: number }
   /** How often she was used, and where he was, at the last frame. */
   touched: number
   him: { x: number; lane: On }
@@ -130,7 +143,7 @@ export const newGame = (notes: Notes, random: () => number = Math.random): Game 
   notes, random, now: 0, phase: notes.painted ? 'home' : 'before', since: 0, place: null, next: null, found: 0, outs: 0, used: [], odds: null,
   search: { order: [], near: {}, stale: [] }, bored: 0, her: { ...SHELF, lane: 'ground', face: -1 }, leap: null, run: null, marks: [], twin: null,
   pots: COLOURS.map(() => ({ ...shelved(), landed: -1e9 })), figures: COLOURS.map(() => ({ ...shelved(), painted: notes.painted, since: -1e9 })),
-  row: [], brush: null, march: null, puffs: [], trail: [], flinch: -1e9, touched: 0, him: { x: 0, lane: 'ground' },
+  row: [], brush: null, march: null, puffs: [], trail: [], flinch: -1e9, eye: null, pace: T, touched: 0, him: { x: 0, lane: 'ground' },
 })
 /** For the X-ray: the odds that put her where she is, while she hides. */
 export const oddsNow = (g: Game) => (g.phase === 'hidden' && g.place !== 'double' ? g.odds : null)
@@ -373,8 +386,9 @@ function again(g: Game, w: World) {
   enter(g, 'again')
 }
 
-/** Once a frame, after the house's `step`. Time is the house's clock, so behind an open page she stands still with it. `waiting`: a page or panel is open. */
-export function stepGame(g: Game, w: World, view: View, waiting: boolean) {
+/** Once a frame, after the house's `step`. Time is the house's clock, so behind an open page she stands still with it. `waiting`: a page or panel is open.
+ * `handled`: the visitor has pressed, tapped or focused something. */
+export function stepGame(g: Game, w: World, view: View, waiting: boolean, handled: boolean) {
   const ms = w.now - g.now
   g.now = w.now
   follow(g, w)
@@ -387,7 +401,12 @@ export function stepGame(g: Game, w: World, view: View, waiting: boolean) {
   g.touched = w.used[SPARKLE] ?? 0
   switch (g.phase) {
     case 'before':
-      if (waiting || w.walked < 60 || w.lane !== 'ground' || w.x < 1000 || w.x > 1580) break
+      if (waiting) break
+      // Nobody is there: she shows herself. He sets off with the shelf on the screen: at once. He has left without having seen it: behind his back.
+      if (!handled && g.now >= T.alone) {
+        if (!w.calm && !shelfIn(view)) { g.eye = 'her'; break }
+      } else if (w.walked > 0 && shelfIn(view)) { g.eye = 'held'; g.pace = T.haste }
+      else if (w.lane === 'ground' && w.x >= shop.x) break
       pick(g, w, g.notes.searches === 0 ? SOON : undefined)
       if (w.calm) {
         for (const pot of g.pots) pot.where = 'head'
@@ -396,8 +415,9 @@ export function stepGame(g: Game, w: World, view: View, waiting: boolean) {
       } else { g.her = { ...SHELF, lane: 'ground', face: -1 }; enter(g, 'theft') }
       break
     case 'theft': {
-      g.pots.forEach((pot, i) => { if (pot.where === 'shelf' && age >= T.peek + i * T.next) { pot.where = 'head'; pot.hop = { from: potHome(i), since: g.now, ms: T.up } } })
-      if (age < T.peek + 4 * T.next + T.up + T.wait) break
+      const { peek, next } = g.pace
+      g.pots.forEach((pot, i) => { if (pot.where === 'shelf' && age >= peek + i * next) { pot.where = 'head'; pot.hop = { from: potHome(i), since: g.now, ms: T.up } } })
+      if (age < peek + 4 * next + T.up + T.wait) break
       g.flinch = g.now
       speak(w, SEER, LINES.theft)
       leapDown(g, w, view, SHELF, 'ground')
@@ -461,6 +481,10 @@ export function stepGame(g: Game, w: World, view: View, waiting: boolean) {
       pick(g, w)
       leapDown(g, w, view, { x: HOME.box[0] + 8, y: HOME.box[1] + HOME.box[3] }, HOME.lane)
   }
+  // The camera is his again: at a touch, when she has passed him, when her feet are on the floor or he leaves the held picture.
+  const his = g.eye === 'her' ? handled || (g.phase === 'run' ? g.her.x <= w.x : !['before', 'theft', 'leap'].includes(g.phase))
+    : (g.phase !== 'theft' && g.phase !== 'leap') || w.lane !== 'ground' || w.x < view.x + EYE.edge || w.x > view.x + view.w - EYE.edge
+  if (w.calm || his) g.eye = null
   g.him = { x: w.x, lane: w.lane }
   w.guest = guestOf(g, w)
 }

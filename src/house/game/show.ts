@@ -38,7 +38,7 @@ function pose(g: Game, w: World): (Point & { sprite: string; flip: boolean }) | 
   const age = g.now - g.since, { x, y, face } = g.her, flip = face === -1
   const breath = !w.calm && Math.floor(age / 600) % 2 === 1 ? 'stand1' : 'stand0'
   switch (g.phase) {
-    case 'theft': return { ...SHELF, sprite: age < T.peek ? 'peek' : breath, flip: true }
+    case 'theft': return { ...SHELF, sprite: age < g.pace.peek ? 'peek' : breath, flip: true }
     case 'leap': {
       const p = Math.min(1, age / T.leap), from = g.leap!
       // Up a little first, then down: she lands exactly on the floor.

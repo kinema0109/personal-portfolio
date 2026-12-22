@@ -17,7 +17,9 @@ const browser = await chromium.launch({ channel: 'msedge', headless: true })
 // Large enough for both floors from end to end, at two device pixels a unit.
 const page = await browser.newPage({ viewport: { width: 3800, height: 1200 }, reducedMotion: 'reduce' })
 await page.goto(process.argv[2] ?? 'http://localhost:5179/house.html')
-await page.waitForFunction(() => window.__house?.cam() != null)
+await page.waitForFunction(() => window.__house?.game?.() != null && window.__house.cam() != null)
+// The small game is there and stays as at the start: else she would take the paint as soon as he is in another room.
+await page.evaluate(() => { window.__house.game().phase = 'home' })
 await page.keyboard.press('z')
 let different = 0
 for (const id of [...Object.keys(MAN), 'workshop-xray']) {

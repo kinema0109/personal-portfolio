@@ -1,21 +1,83 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { fresh, learn, usual } from '../src/house/game/learn.ts'
-import { oddsNow, T } from '../src/house/game/game.ts'
+import { oddsNow, SHELF, T } from '../src/house/game/game.ts'
 import { hide, IDS, LINES, SEER, type PlaceId } from '../src/house/game/places.ts'
-import { STAIRS, type RoomId } from '../src/house/layout.ts'
-import { goUse } from '../src/house/world.ts'
+import { STAIRS, STOREY, type RoomId } from '../src/house/layout.ts'
+import { goUse, walkTo } from '../src/house/world.ts'
 import { NEAR, PHONE, Play, WHOLE } from './game/play.ts'
 
 const known = () => { let n = fresh(); for (let i = 0; i < 4; i++) n = learn(n, ['plush', 'umbrella']); return n }
 
-test('nothing happens before he has walked 60 units, upstairs, far off, or while something is open', () => {
-  const p = new Play(1)
-  p.run(5000); assert.equal(p.g.phase, 'before')
-  p.waiting = true; p.run(3000, 1); assert.equal(p.g.phase, 'before')
-  p.waiting = false; p.frame(); assert.equal(p.g.phase, 'theft')
-  const q = new Play(1); q.w.x = 700; q.run(3000, -1); assert.equal(q.g.phase, 'before')
-  const r = new Play(1); r.w.x = 1100; r.w.lane = 'upper'; r.run(3000, 1); assert.equal(r.g.phase, 'before')
+/** A desk shows the whole workshop before his first step. */
+const ROOM = { x: 1100, y: STOREY, w: 480, h: 300 }
+const desk = (p: Play) => { p.size = NEAR; const follow = p.view.bind(p); p.view = () => (p.w.walked === 0 && !p.g.eye ? ROOM : follow()) }
+const shelfSeen = (p: Play) => { const v = p.view(); return v.x <= 1482 && v.x + v.w >= 1543 }
+
+test('nobody touches anything for 2.5 s: she comes; a phone looks at the shelf first, goes with her and rests on him when she passes him', () => {
+  const d = new Play(1); desk(d); d.handled = false
+  d.run(2470); assert.equal(d.g.phase, 'before')
+  d.run(64); assert.equal(d.g.phase, 'theft')
+  d.until(() => { assert.equal(d.g.eye, null); assert.deepEqual(d.view(), ROOM); return d.g.phase === 'hidden' })
+  const p = new Play(1); p.size = PHONE; p.handled = false
+  p.run(2470); assert.equal(p.g.eye, null)
+  p.run(64); assert.equal(p.g.phase, 'theft'); assert.ok(shelfSeen(p))
+  const v = p.view(); assert.ok(SHELF.x > v.x + v.w / 2 && SHELF.x < v.x + v.w * 0.75, 'the pots are a little right of the middle')
+  p.until(() => { const c = p.view(); assert.ok(p.g.her.x > c.x + 20 && p.g.her.x < c.x + c.w - 20, `she is at ${p.g.her.x}, the camera at ${c.x}`); return p.g.her.x <= p.w.x })
+  assert.equal(p.g.phase, 'run'); assert.equal(p.g.eye, null)
+  p.run(3000); assert.equal(p.w.walked, 0)
+})
+
+test('a touch gives the camera back at once; the theft goes on, but one that has not begun waits for him', () => {
+  const p = new Play(1); p.size = PHONE; p.handled = false
+  p.run(3000); assert.equal(p.g.phase, 'theft'); assert.equal(p.g.eye, 'her')
+  p.handled = true; p.frame(); assert.equal(p.g.eye, null); assert.ok(!shelfSeen(p))
+  p.until(() => p.g.phase === 'hidden')
+  // Touched while the camera is still on its way.
+  const q = new Play(1); q.size = PHONE; q.handled = false; const follow = q.view.bind(q); q.view = () => ({ ...follow(), x: 1158 })
+  q.run(2560); assert.deepEqual([q.g.eye, q.g.phase], ['her', 'before'])
+  q.handled = true; q.run(5000); assert.deepEqual([q.g.eye, q.g.phase], [null, 'before'])
+  // Whoever has touched something in time is not shown anything.
+  const r = new Play(1); r.size = PHONE; r.run(9000); assert.equal(r.g.phase, 'before')
+})
+
+test('he sets off with the shelf on the screen: she starts with his first step, and the picture holds until her feet are on the floor', () => {
+  for (const push of [-1, 1] as const) {
+    const p = new Play(1); desk(p)
+    p.run(5000); assert.equal(p.g.phase, 'before')
+    p.frame(push); assert.equal(p.g.phase, 'theft'); assert.equal(p.g.eye, 'held')
+    p.run(600, push); p.until(() => { if (p.g.phase === 'run') return true; assert.deepEqual(p.view(), ROOM); return false })
+    assert.equal(p.g.eye, null)
+  }
+  // A tap far to the left, and he runs at once: all five pots are on her head before the picture lets go.
+  const t = new Play(1); desk(t); walkTo(t.w, 600, 'ground'); t.frame()
+  t.until(() => { if (t.g.eye === 'held') assert.deepEqual(t.view(), ROOM); return t.g.eye === null })
+  assert.ok(t.w.x > 1125 && t.g.pots.every((q) => q.where === 'head' && !q.hop))
+  // He leaves the held picture: the camera follows him, and does not stop again.
+  const q = new Play(1); desk(q)
+  q.until(() => q.w.x < 1125, -1); assert.equal(q.g.phase, 'leap'); assert.equal(q.g.eye, null)
+  q.until(() => { assert.equal(q.g.eye, null); return q.g.phase === 'run' })
+  // A phone: when he comes near it.
+  const s = new Play(1); s.size = PHONE
+  s.until(() => s.g.phase !== 'before', 1); assert.ok(shelfSeen(s) && s.w.x > 1400); assert.equal(s.g.eye, 'held')
+})
+
+test('he leaves the workshop without having seen the shelf: she starts then; behind an open panel, or upstairs from there, as well', () => {
+  const p = new Play(1); p.size = PHONE
+  p.until(() => p.w.x < 1101, -1); assert.equal(p.g.phase, 'before')
+  p.waiting = true; p.run(500, -1); assert.equal(p.g.phase, 'before')
+  p.waiting = false; p.frame(); assert.deepEqual([p.g.phase, p.g.eye], ['theft', null])
+  const q = new Play(1); q.size = PHONE; goUse(q.w, 'upstairs'); q.until(() => q.g.phase !== 'before'); assert.ok(q.w.x < 1100)
+  q.until(() => q.g.phase === 'hidden')
+})
+
+test('with reduced motion the same three starts, and the camera is always with him', () => {
+  for (const [size, handled, push] of [[NEAR, false, 0], [PHONE, false, 0], [NEAR, true, -1], [PHONE, true, 1], [PHONE, true, -1]] as const) {
+    const p = new Play(3, fresh(), true); if (size === NEAR) desk(p); p.size = size; p.handled = handled
+    p.until(() => { assert.equal(p.g.eye, null); return p.g.phase !== 'before' }, push)
+    assert.equal(p.g.phase, 'edge'); assert.equal(p.g.eye, null)
+    const v = p.view(); assert.ok(p.g.her.x > v.x && p.g.her.x < v.x + v.w)
+  }
 })
 
 test('the theft: five pots onto her head, the Seer speaks, she runs off to the left past him', () => {

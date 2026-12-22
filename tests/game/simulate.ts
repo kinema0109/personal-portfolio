@@ -58,10 +58,10 @@ function house(order: PlaceId[], people: number): number[] {
     const w = newWorld(), g = newGame(fresh(), seeded(p))
     const frame = () => {
       step(w, 32, 0)
-      stepGame(g, w, { x: Math.max(0, Math.min(1145, w.x - 240)), y: Math.round(rowOf(w)) - 231, ...size }, false)
+      stepGame(g, w, { x: Math.max(0, Math.min(1145, w.x - 240)), y: Math.round(rowOf(w)) - 231, ...size }, false, true)
     }
     const until = (done: () => boolean) => { for (let n = 0; !done(); n++) { if (n > 20000) throw new Error(`stuck in ${g.phase}`); frame() } }
-    walkTo(w, 1180, 'ground'); until(() => g.phase === 'theft')
+    walkTo(w, 1400, 'ground'); until(() => g.phase === 'theft')
     for (let round = 0; round < ROUNDS; round++) {
       while (g.found < 4) {
         until(() => g.phase === 'hidden')

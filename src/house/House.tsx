@@ -10,7 +10,7 @@ import { ask, leave, newTalk, tick, type Entry, type Result } from './robot.ts'
 import { RobotPanel } from './RobotPanel'
 import { flight, HOME } from './rooms/workshop/flight.ts'
 import { extras, loadGame, type GameArt } from './game/draw'
-import { oddsNow, stepGame, type Game } from './game/game.ts'
+import { eyeX, oddsNow, stepGame, type Game } from './game/game.ts'
 import { openGame, write } from './game/keep.ts'
 import { Odds, placeOdds } from './game/Odds'
 import { apart, type Rect } from './game/beside.ts'
@@ -74,11 +74,18 @@ export function House() {
   const [page, setPage] = useState<Page | null>(null)
   /** Where the focus goes when the dialog closes. */
   const back = useRef<HTMLElement | null>(null)
+  /** The visitor has pressed, tapped or focused anything at all. */
+  const handled = useRef(false)
   /** The camera goes with him while he walks where the robot sent him. */
   const sent = useRef(false)
 
   // The title is the house's own; the site's language provider puts the site's there first.
   useEffect(() => { void loadArt().then((a) => { document.title = 'A house to walk around (trial)'; setArt(a) }) }, [])
+  useEffect(() => {
+    const on = () => { handled.current = true }, kinds = ['keydown', 'pointerdown', 'focusin', 'click'] as const
+    for (const kind of kinds) window.addEventListener(kind, on, true)
+    return () => { for (const kind of kinds) window.removeEventListener(kind, on, true) }
+  }, [])
   // The game's picture comes after the first picture of the house. Without it there is no game, and nothing else is missing.
   useEffect(() => { if (art) void loadGame(colours.glow).then((a) => { play.current = { art: a, game: openGame(world.current.now) } }, console.error) }, [art])
   useEffect(() => {
@@ -186,11 +193,24 @@ export function House() {
       if (w.mode !== 'stand') look.current = null
       if (w.xray !== was) { was = w.xray; wipe = calm ? 0 : time + WIPE }
 
+      let p = play.current, game: Extras | null = null
+      // Whatever goes wrong in the game, the house goes on without it. It steps before the camera, on the picture the visitor has before them.
+      if (p && cam.current) try {
+        const { notes } = p.game
+        if (!reading) stepGame(p.game, w, { x: Math.round(cam.current.x), y: Math.round(cam.current.y), w: size.w, h: size.h }, open, handled.current)
+        if (p.game.notes !== notes) write(p.game)
+        // What the visitor asks to see comes before the theft.
+        if (open || look.current) p.game.eye = null
+        game = extras(p.game, w, p.art)
+      } catch (e) { console.error(e); p = play.current = null; w.guest = null }
+      const eye = p?.game.eye
+
       // The camera leads him a little and settles without overshoot.
       let want = {
-        x: aimX(look.current?.x ?? w.x + (calm || size.whole || !moving(w) || w.lane === 'stairs' ? 0 : w.face * 18), size, calm && !look.current),
+        x: aimX(eye === 'her' ? eyeX(p!.game) : look.current?.x ?? w.x + (calm || size.whole || !moving(w) || w.lane === 'stairs' ? 0 : w.face * 18), size, calm && !look.current),
         y: aimY(look.current?.row ?? rowOf(w), size, calm),
       }
+      if (eye === 'held' && !cut) want = cam.current!
       const edge = open && panel.current ? panel.current.offsetTop : size.height
       if (open) want = abovePanel(want, size, edge, sent.current, w.xray)
       const from = (!cut && cam.current) || want
@@ -198,14 +218,6 @@ export function House() {
       const ease = (a: number, z: number) => (calm || Math.abs(z - a) < 0.5 ? z : a + (z - a) * (1 - Math.exp(-ms / 190)))
       cam.current = { x: ease(from.x, want.x), y: ease(from.y, want.y) }
       const view: View = { x: Math.round(cam.current.x), y: Math.round(cam.current.y), w: size.w, h: size.h, k: size.k }
-      let p = play.current, game: Extras | null = null
-      // Whatever goes wrong in the game, the house goes on without it.
-      if (p) try {
-        const { notes } = p.game
-        if (!reading) stepGame(p.game, w, view, open)
-        if (p.game.notes !== notes) write(p.game)
-        game = extras(p.game, w, p.art)
-      } catch (e) { console.error(e); p = play.current = null; w.guest = null }
       const scene: Scene = { world: w, drawer: talk.current.drawer, lit: rim, still: calm, tap: tap.current, game }
       if (!w.xray || time < wipe) draw(g, art, view, scene)
       let taken: Rect[] = []

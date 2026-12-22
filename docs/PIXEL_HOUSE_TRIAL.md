@@ -178,7 +178,11 @@ Nothing stands in front of the lane: he is always drawn over the room. Two rooms
 Sparkle, the left plush of the study's cabinet, takes the Grey Seer's five pots of paint and hides. It begins by itself, needs no words, and never moves Thọ, opens anything or holds anyone up:
 while a page is open it waits, without its picture or after an error the house goes on without it, and everything else in the house opens as always.
 
-**A round.** He has walked 60 units on the ground floor near the workshop: she carries the pots off on her head, with marks of paint for her first 160 units. She poses as one of nine things. Use the odd one: a pot
+**The theft** begins in one of three ways (`case 'before'` in `game.ts`): nobody has touched anything for 2.5 s after the first picture; or he moves while the whole paint shelf is on the screen; or he leaves the workshop without having
+seen it. In the first, a screen too narrow for the whole workshop shows the shelf and then her, until she passes him or the visitor touches anything; in the second the picture holds until she is on the floor or he comes within 30 units of its
+edge, and she hurries. `Game.eye` says whom the camera is with; `House.tsx` obeys it. Reduced motion: the same three, the camera always with him.
+
+**A round.** She carries the pots off on her head, with marks of paint for her first 160 units. She poses as one of nine things. Use the odd one: a pot
 comes over to him and hops behind him, and she is off to the next place. Four places, then a second Thọ upstairs who copies every step until a wall stops him. Within 90 units of the Seer the pots go
 home and he paints a figure for each; with all five painted they march behind Thọ. She sits in the study again; use her there for another round. Not found for 70 s she comes out herself, once before the
 first find and twice a round. Reduced motion: nothing hops or runs, everything is where it belongs at once.
@@ -198,7 +202,7 @@ workshop its `pot-<colour>` and `grey0` to `grey4`, the study its plush (`sit`).
 
 **She learns** with multiplicative weights (Hedge). Within 40 units of a place for a quarter of a second, or using it, counts as looking there. After each search a place loses 0.6 to the power of the
 places looked at before it; old losses fade by a tenth. The weight is `exp(-2 x losses)`, mixed with a tenth of pure chance. The room he is in, the one he just found her in and places used in this round are left out; a
-newcomer's first draw is among hall, study and garden. The X-ray shows the odds of the very draw that put her there. The notes stay in the browser (`localStorage`, `tho-house:sparkle`, with a version); nothing is sent.
+newcomer's first draw is among hall, study and garden, without the hall if he is there. The X-ray shows the odds of the very draw that put her there. The notes stay in the browser (`localStorage`, `tho-house:sparkle`, with a version); nothing is sent.
 `node tests/game/simulate.ts` prints after how many looks made-up visitors find her, against pure chance: with a habit about 6.5 places instead of 4.7.
 
 **To add a place:** a line in `HIDES` in `places.ts` (box and standing place in room coordinates, beside it and never in front of it), and in `sparkle.py` its five sprites: `<id>0` still, `<id>1` what gives her away, `<id>L` and

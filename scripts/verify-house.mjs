@@ -74,7 +74,7 @@ async function open([width, height, deviceScaleFactor, touch], extra = {}, fast 
 /** Every frame: he is on a floor or on the stairs, inside the house, on screen, and never jumps. */
 const watchWalk = (page) => page.evaluate(([walk, stairs]) => {
   const { world: w, row } = window.__house
-  let x = w.x, y = row()
+  let x = w.x, y = row(), away = false
   const m = window.__walk = { out: null, jump: 0, lanes: {}, unseen: 0, worst: 0 }
   const watch = () => {
     const h = window.__house, c = h.cam()
@@ -83,7 +83,10 @@ const watchWalk = (page) => page.evaluate(([walk, stairs]) => {
     m.jump = Math.max(m.jump, Math.abs(w.x - x), Math.abs(row() - y) / 2)
     m.lanes[w.lane] = 1
     const sx = (w.x - c.x) * h.scale, sy = (row() - c.y) * h.scale
-    m.unseen = sx < 0 || sx > innerWidth || sy < 0 || sy - 71 * h.scale > innerHeight ? m.unseen + 1 : 0
+    // While nobody touches anything the camera may go to her, and it needs a moment to come back.
+    const out = sx < 0 || sx > innerWidth || sy < 0 || sy - 71 * h.scale > innerHeight
+    away = h.game()?.eye === 'her' || (away && out)
+    m.unseen = out && !away ? m.unseen + 1 : 0
     m.worst = Math.max(m.worst, m.unseen)
     x = w.x; y = row(); requestAnimationFrame(watch)
   }
@@ -578,10 +581,10 @@ async function play(size, extra, how, name, seed) {
   await page.evaluate(() => { Object.assign(window.__walk, { unseen: 0, worst: 0 }) })
   await page.keyboard.press('x')
   said.push(await catchHer(page, size, how, name))
-  // A reload in the middle: as at the start, but she remembers.
+  // A reload in the middle: a round from the beginning, but she remembers.
   await again(page, name)
   const g = await game(page)
-  check(g.phase === 'before' && g.notes.searches === 2 && !g.notes.painted, `${name}: after a reload ${JSON.stringify(g)}`)
+  check(g.found === 0 && g.notes.searches === 2 && !g.notes.painted, `${name}: after a reload ${JSON.stringify(g)}`)
   await begin(); await phase(page, 'hidden')
   // From here on X-ray all the way, so that every box is seen beside every other.
   if (how === 'keys') await page.keyboard.press('x')
@@ -643,6 +646,20 @@ async function dark(size, extra, name) {
   check(light.every((v, i) => shade[i] < v && shade[i] > v * 0.4), `${name}: ${light} became ${shade}`)
   await finish(page, name, true)
 }
+/** The theft is seen: by one who touches nothing on every screen, and by one who sets off at once where the screen shows the shelf. */
+async function start(size, how, name) {
+  const page = await open(size, {}, true, 1), wide = size[0] >= 1440
+  const look = () => page.evaluate(() => { const h = window.__house, c = h.cam(); return { from: c.x, to: c.x + innerWidth / h.scale, eye: h.game().eye, x: h.world.x, hint: !document.querySelector('.house-hint').classList.contains('is-gone') } })
+  if (how === 'left') await page.keyboard.down('ArrowLeft')
+  await until(page, () => window.__house.game().pots.some((p) => p.where === 'head'), null)
+  const s = await look(), shelf = place('workshop').x + 382
+  check(s.from <= shelf && s.to >= shelf + 61 && s.eye === (how === 'left' ? 'held' : wide ? null : 'her'), `${name}: the theft is off the screen, ${JSON.stringify(s)}`)
+  if (how === 'left') await page.keyboard.up('ArrowLeft')
+  await phase(page, 'hidden')
+  await until(page, () => { const h = window.__house, at = (h.world.x - h.cam().x) * h.scale; return h.game().eye === null && at > 0 && at < innerWidth }, null, 3000)
+  check(how === 'left' || (await look()).hint, `${name}: the hint is gone`)
+  await finish(page, name)
+}
 /** If the game breaks, only the game is gone: he walks on, and things open. */
 async function broken(size, extra, name) {
   const page = await open(size, extra, true, 1)
@@ -671,6 +688,7 @@ const jobs = [
   ['x-ray 390 reduced motion', () => xray(SIZES[2], calm, 'x-ray 390 reduced motion')],
   ...SIZES.flatMap((s, i) => [{}, calm].flatMap((e, j) => ['keys', 'tap'].map((how) => { const n = `game ${how} ${s[0]}${e === calm ? ' reduced motion' : ''}`; return [n, () => play(s, e, how, n, 1 + i * 2 + j)] }))),
   ...[SIZES[0], SIZES[2]].flatMap((s) => [[`game button ${s[0]}`, () => herButton(s, {}, `game button ${s[0]}`)], [`game dark ${s[0]}`, () => dark(s, {}, `game dark ${s[0]}`)]]),
+  ...SIZES.map((s) => [`game start ${s[0]}`, () => start(s, 'idle', `game start ${s[0]}`)]), ['game start 1440 left', () => start(SIZES[0], 'left', 'game start 1440 left')],
   ['game broken 1440', () => broken(SIZES[0], {}, 'game broken 1440')],
   ['tab order 1440', () => byTab(SIZES[0], {}, 'tab order 1440')], ['tab order 390 reduced motion', () => byTab(SIZES[2], calm, 'tab order 390 reduced motion')],
 ].filter(([name]) => ONLY === '' || ONLY === 'walks' || name.includes(ONLY))
